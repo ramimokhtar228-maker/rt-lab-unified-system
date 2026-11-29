@@ -8093,7 +8093,7 @@
     "visitAddress": "",
     "homeAddress": "",
     "deliveryNotes": "",
-    "visitSpecialist": "",
+    "visitSpecialist": " ",
     "discount": 0,
     "testsSubtotal": 180,
     "subtotal": 180,
