@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { LabReport, ReportStatus } from '../types/lab';
 import { formatWhatsAppMessage, openWhatsApp } from '../utils/whatsapp';
 import { exportReportToPPTX } from '../utils/pptxExport';
+import { downloadReportPDF } from '../utils/pdfExport';
 import { formatGenderAr } from '../utils/calculator';
 import { 
   Archive, 
@@ -68,7 +69,7 @@ export const ArchiveTable: React.FC<ArchiveTableProps> = ({
   onBulkDeleteReports,
   onBulkUpdateStatus
 }) => {
-  const { labInfo, openPatientSheet } = useApp();
+  const { labInfo, openPatientSheet, updateReport } = useApp();
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
 
@@ -147,11 +148,9 @@ export const ArchiveTable: React.FC<ArchiveTableProps> = ({
       profiles.some(pr => (pr?.titleEn && pr.titleEn.toLowerCase().includes(term)) || (pr?.titleAr && pr.titleAr.includes(term)));
     const matchesStatus = statusFilter === "all" || r.status === statusFilter;
     return matchesSearch && matchesStatus;
-  }).sort((a, b) => {
-    const timeA = new Date(a.updatedAt || a.createdAt || 0).getTime();
-    const timeB = new Date(b.updatedAt || b.createdAt || 0).getTime();
-    return timeB - timeA;
-  });
+  }).sort((a, b) =>
+    (a.patient?.fullName || '').localeCompare(b.patient?.fullName || '', 'ar', { sensitivity: 'base' })
+  );
 
   const handleWhatsAppClick = (report: LabReport) => {
     const msg = formatWhatsAppMessage(report, labInfo);
@@ -160,6 +159,22 @@ export const ArchiveTable: React.FC<ArchiveTableProps> = ({
 
   const handlePPTXClick = async (report: LabReport) => {
     await exportReportToPPTX(report, labInfo);
+    const nowIso = new Date().toISOString();
+    updateReport(report.id, {
+      status: 'released',
+      patient: { ...report.patient, reportingDate: nowIso, sampleDate: report.patient?.sampleDate || report.createdAt || nowIso },
+      updatedAt: nowIso
+    });
+  };
+
+  const handlePDFClick = async (report: LabReport) => {
+    await downloadReportPDF(report, labInfo, true);
+    const nowIso = new Date().toISOString();
+    updateReport(report.id, {
+      status: 'released',
+      patient: { ...report.patient, reportingDate: nowIso, sampleDate: report.patient?.sampleDate || report.createdAt || nowIso },
+      updatedAt: nowIso
+    });
   };
 
   return (
@@ -172,10 +187,10 @@ export const ArchiveTable: React.FC<ArchiveTableProps> = ({
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              الأرشيف الإلكتروني وسجل تقارير المرضى
+              النتائج المنتهية والأرشيف الطبي
             </h2>
             <p className="text-xs text-slate-500">
-              إدارة وبحث واسترجاع نتائج التحاليل، والطباعة الآلية، والتنبيه الفوري عبر واتساب
+              تظهر النتائج المحفوظة (PDF / PowerPoint) هنا تلقائياً — جميع الحالات مرتبة أبجدياً أ-ي مع الطباعة والواتساب الفوري
             </p>
           </div>
         </div>
@@ -239,8 +254,9 @@ export const ArchiveTable: React.FC<ArchiveTableProps> = ({
         <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto text-xs">
           {[
             { id: 'all', label: 'الكل' },
-            { id: 'released', label: 'معتمد (Released)' },
-            { id: 'verified', label: 'مُدقق (Verified)' },
+            { id: 'released', label: 'النتائج المنتهية (PDF/PPTX)' },
+            { id: 'verified', label: 'مُدقق ومعتمد' },
+            { id: 'medical_review', label: 'مراجعة طبية' },
             { id: 'in_progress', label: 'قيد الفحص' },
             { id: 'draft', label: 'مسودة' }
           ].map(tab => (
@@ -331,15 +347,17 @@ export const ArchiveTable: React.FC<ArchiveTableProps> = ({
             ) : (
               filteredReports.map(report => {
                 const p = report?.patient || {} as any;
-                const statusStyles = {
+                const statusStyles: Record<string, string> = {
                   released: 'bg-emerald-50 text-emerald-800 border-emerald-300',
                   verified: 'bg-blue-50 text-blue-800 border-blue-300',
+                  medical_review: 'bg-orange-50 text-orange-800 border-orange-300',
                   in_progress: 'bg-amber-50 text-amber-800 border-amber-300',
                   draft: 'bg-slate-100 text-slate-700 border-slate-300'
                 };
-                const statusLabels = {
-                  released: 'معتمد وخالص',
+                const statusLabels: Record<string, string> = {
+                  released: 'نتائج منتهية وخالصة',
                   verified: 'مُراجع ومعتمد',
+                  medical_review: 'مراجعة طبية',
                   in_progress: 'قيد الفحص',
                   draft: 'مسودة / انتظار'
                 };
@@ -459,6 +477,24 @@ export const ArchiveTable: React.FC<ArchiveTableProps> = ({
                           title="طباعة التقرير الطبي A4"
                         >
                           <Printer className="w-4 h-4" />
+                        </button>
+
+                        {/* Direct PDF Export */}
+                        <button
+                          onClick={() => handlePDFClick(report)}
+                          className="p-1.5 text-rose-700 hover:text-rose-900 hover:bg-rose-50 rounded-lg transition-colors"
+                          title="حفظ PDF وتوثيق النتيجة كمنتهية"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+
+                        {/* Direct PPTX Export */}
+                        <button
+                          onClick={() => handlePPTXClick(report)}
+                          className="p-1.5 text-amber-600 hover:text-amber-800 hover:bg-amber-50 rounded-lg transition-colors"
+                          title="تصدير PowerPoint وتوثيق النتيجة كمنتهية"
+                        >
+                          <FileSpreadsheet className="w-4 h-4" />
                         </button>
 
                         {/* Invoice & Receipt Button */}

@@ -9,7 +9,7 @@ import {
   FolderArchive,
   Wallet,
   Receipt,
-  BarChart3,
+  Stethoscope,
   CreditCard,
   Network,
   Package,
@@ -41,6 +41,13 @@ export const Navigation: React.FC = () => {
   } = useApp();
 
   const pendingReportsCount = reports.filter(r => r.status === 'draft' || r.status === 'in_progress').length;
+  const medicalReviewCount = reports.filter(r => {
+    if (r.status === 'medical_review') return true;
+    if (r.status === 'verified' || r.status === 'released') return false;
+    const allParams = (r.profiles || []).flatMap(pr => pr.parameters || []);
+    const filled = allParams.filter(pa => pa.result !== undefined && pa.result !== null && String(pa.result).trim() !== '').length;
+    return allParams.length > 0 && filled > 0 && filled < allParams.length;
+  }).length;
   const unpaidInvoicesCount = incomeRecords.filter(i => i.paymentStatus !== 'paid').length;
   const lowStockCount = inventory.filter(i => i.currentQuantity <= i.minThreshold).length;
 
@@ -72,8 +79,16 @@ export const Navigation: React.FC = () => {
       group: 'medical'
     },
     {
+      id: 'medical_review',
+      labelAr: 'المراجعة الطبية من الأطباء',
+      icon: Stethoscope,
+      badge: medicalReviewCount > 0 ? medicalReviewCount : undefined,
+      badgeColor: 'bg-amber-600',
+      group: 'medical'
+    },
+    {
       id: 'reports_archive',
-      labelAr: 'أرشيف التقارير والطباعة',
+      labelAr: 'النتائج المنتهية والأرشيف',
       icon: FolderArchive,
       badge: reports.length,
       badgeColor: 'bg-slate-700',
@@ -91,12 +106,6 @@ export const Navigation: React.FC = () => {
       id: 'expenses_profit',
       labelAr: 'المصروفات والأرباح (P&L)',
       icon: Receipt,
-      group: 'financial'
-    },
-    {
-      id: 'management_reports',
-      labelAr: 'تقارير الإدارة (الفروع والإدارات)',
-      icon: BarChart3,
       group: 'financial'
     },
     {

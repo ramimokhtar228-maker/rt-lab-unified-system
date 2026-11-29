@@ -22,17 +22,19 @@ export const PatientDirectory: React.FC<PatientDirectoryProps> = ({
     patients[0]?.mrn || null
   );
 
-  const filteredPatients = patients.filter((p) => {
-    const q = search.toLowerCase().trim();
-    return (
-      !q ||
-      p.fullName.toLowerCase().includes(q) ||
-      p.fullNameEn.toLowerCase().includes(q) ||
-      p.mrn.toLowerCase().includes(q) ||
-      (p.nationalId || '').includes(q) ||
-      (p.phone || '').includes(q)
-    );
-  });
+  const filteredPatients = patients
+    .filter((p) => {
+      const q = search.toLowerCase().trim();
+      return (
+        !q ||
+        p.fullName.toLowerCase().includes(q) ||
+        p.fullNameEn.toLowerCase().includes(q) ||
+        p.mrn.toLowerCase().includes(q) ||
+        (p.nationalId || '').includes(q) ||
+        (p.phone || '').includes(q)
+      );
+    })
+    .sort((a, b) => (a.fullName || '').localeCompare(b.fullName || '', 'ar', { sensitivity: 'base' }));
 
   const activePatient = patients.find((p) => p.mrn === selectedPatientMrn) || filteredPatients[0];
   const patientReports = reports.filter((r) => r.patient.mrn === activePatient?.mrn);

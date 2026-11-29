@@ -142,6 +142,7 @@ const DIAGNOSTIC_PROFILES_KEY = `${STORAGE_PREFIX}diagnostic_profiles_v3`;
 const STAFF_SIGNATURES_KEY = `${STORAGE_PREFIX}staff_signatures_v3`;
 const STAFF_OPTIONS_KEY = `${STORAGE_PREFIX}staff_options_v3`;
 const STAFF_MEMBERS_KEY = `${STORAGE_PREFIX}staff_members_v3`;
+const FACILITIES_KEY = `${STORAGE_PREFIX}facilities_v1`;
 
 interface AppContextType {
   // Localization & Auth
@@ -313,6 +314,10 @@ interface AppContextType {
   labInfo: LabInfo;
   updateLabInfo: (info: LabInfo) => void;
   facilities: LabFacility[];
+  updateFacilities: (list: LabFacility[]) => void;
+  addFacility: (facility: LabFacility) => void;
+  updateFacility: (id: string, updates: Partial<LabFacility>) => void;
+  deleteFacility: (id: string) => void;
   staffMembers: StaffMember[];
   updateStaffMembers: (members: StaffMember[]) => void;
   addStaffMember: (member: StaffMember) => void;
@@ -577,7 +582,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (hash === 'catalog' || hash === 'catalog/individual' || paramTab === 'catalog') {
         return { tab: 'catalog', view: 'individual' };
       }
-      const validTabs = ['dashboard', 'admission', 'worklist', 'diagnostic_editor', 'reports_archive', 'financial_income', 'expenses_profit', 'management_reports', 'loyalty', 'lab_to_lab', 'inventory', 'hr', 'catalog', 'audit_settings'];
+      const validTabs = ['dashboard', 'admission', 'worklist', 'diagnostic_editor', 'medical_review', 'reports_archive', 'financial_income', 'expenses_profit', 'loyalty', 'lab_to_lab', 'inventory', 'hr', 'catalog', 'audit_settings'];
       if (hash && validTabs.includes(hash)) {
         return { tab: hash, view: 'individual' };
       }
@@ -846,7 +851,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return INITIAL_LAB_INFO;
     }
   });
-  const [facilities] = useState<LabFacility[]>(INITIAL_FACILITIES);
+  const [facilities, setFacilities] = useStampedCollection<LabFacility>(() => {
+    try {
+      const saved = localStorage.getItem(FACILITIES_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      return INITIAL_FACILITIES;
+    } catch {
+      return INITIAL_FACILITIES;
+    }
+  });
   const [staffMembers, setStaffMembers] = useStampedCollection<StaffMember>(() => {
     try {
       const saved = localStorage.getItem(STAFF_MEMBERS_KEY);
@@ -941,6 +957,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     payroll,
     dailyCloseouts,
     labInfo,
+    facilities,
     staffMembers,
     staffSignatures,
     staffSignatureOptions,
@@ -966,6 +983,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     payroll,
     dailyCloseouts,
     labInfo,
+    facilities,
     staffMembers,
     staffSignatures,
     staffSignatureOptions,
@@ -993,6 +1011,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       payroll: s.payroll,
       dailyCloseouts: s.dailyCloseouts,
       labInfo: s.labInfo,
+      facilities: s.facilities,
       staffMembers: s.staffMembers,
       staffSignatures: s.staffSignatures,
       staffSignatureOptions: s.staffSignatureOptions,
@@ -1062,6 +1081,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     applyList('testCatalog', setTestCatalog);
     applyList('packages', setPackages);
     applyList('diagnosticProfiles', setDiagnosticProfiles);
+    applyList('facilities', setFacilities);
     applyList('staffMembers', setStaffMembers);
     applyList('auditLogs', setAuditLogs);
     setProfitConfig((prev: any) => mergeSettingsObject('profitConfig', prev, data.profitConfig, data.settingsStamps));
@@ -1078,14 +1098,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const signature = JSON.stringify([
       expenses, profitConfig, inventory, instruments, transmissions, labToLabOrders,
       employees, attendance, payroll, dailyCloseouts, loyaltyProfiles, loyaltyConfig,
-      testCatalog, packages, diagnosticProfiles, labInfo, staffMembers, staffSignatures, staffSignatureOptions
+      testCatalog, packages, diagnosticProfiles, labInfo, facilities, staffMembers, staffSignatures, staffSignatureOptions
     ]);
     if (signature === lastCollectionSignatureRef.current) return;
     const isFirstRun = lastCollectionSignatureRef.current === '';
     lastCollectionSignatureRef.current = signature;
     if (isFirstRun) return;
     triggerAutoCloudPush();
-  }, [githubConfig, expenses, profitConfig, inventory, instruments, transmissions, labToLabOrders, employees, attendance, payroll, dailyCloseouts, loyaltyProfiles, loyaltyConfig, testCatalog, packages, diagnosticProfiles, labInfo, staffMembers, staffSignatures, staffSignatureOptions, triggerAutoCloudPush]);
+  }, [githubConfig, expenses, profitConfig, inventory, instruments, transmissions, labToLabOrders, employees, attendance, payroll, dailyCloseouts, loyaltyProfiles, loyaltyConfig, testCatalog, packages, diagnosticProfiles, labInfo, facilities, staffMembers, staffSignatures, staffSignatureOptions, triggerAutoCloudPush]);
 
   // ── طبع وقت آخر تعديل للإعدادات المفردة لمعرفة الأحدث بين الأجهزة ──
   const settingsSnapshotRef = useRef<Record<string, string>>({});
@@ -1152,6 +1172,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => { safeSetLocalStorage(TRANSMISSIONS_KEY, JSON.stringify(transmissions)); }, [transmissions]);
   useEffect(() => { safeSetLocalStorage(AUDIT_KEY, JSON.stringify(auditLogs)); }, [auditLogs]);
   useEffect(() => { safeSetLocalStorage(LAB_INFO_KEY, JSON.stringify(labInfo)); }, [labInfo]);
+  useEffect(() => { safeSetLocalStorage(FACILITIES_KEY, JSON.stringify(facilities)); }, [facilities]);
   useEffect(() => { safeSetLocalStorage(CATALOG_KEY, JSON.stringify(testCatalog)); syncIdbSnapshot(); }, [testCatalog, syncIdbSnapshot]);
   useEffect(() => { safeSetLocalStorage(PACKAGES_KEY, JSON.stringify(packages)); syncIdbSnapshot(); }, [packages, syncIdbSnapshot]);
   useEffect(() => { safeSetLocalStorage(DIAGNOSTIC_PROFILES_KEY, JSON.stringify(diagnosticProfiles)); syncIdbSnapshot(); }, [diagnosticProfiles, syncIdbSnapshot]);
@@ -1902,16 +1923,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const hasPermission = useCallback((module: string): boolean => {
     if (currentUser.role === 'admin_ceo') return true;
     if (currentUser.role === 'accountant') {
-      return ['dashboard', 'admission', 'financial_income', 'expenses_profit', 'management_reports', 'loyalty', 'reports_archive', 'catalog', 'audit_settings'].includes(module);
+      return ['dashboard', 'admission', 'financial_income', 'expenses_profit', 'loyalty', 'reports_archive', 'catalog', 'audit_settings'].includes(module);
     }
     if (currentUser.role === 'chemist') {
-      return ['dashboard', 'worklist', 'diagnostic_editor', 'reports_archive', 'instruments', 'catalog', 'loyalty'].includes(module);
+      return ['dashboard', 'worklist', 'diagnostic_editor', 'medical_review', 'reports_archive', 'instruments', 'catalog', 'loyalty'].includes(module);
     }
     if (currentUser.role === 'receptionist') {
       return ['dashboard', 'admission', 'financial_income', 'loyalty', 'reports_archive', 'catalog'].includes(module);
     }
     if (currentUser.role === 'lab_tech') {
-      return ['dashboard', 'worklist', 'instruments', 'inventory', 'catalog'].includes(module);
+      return ['dashboard', 'worklist', 'medical_review', 'instruments', 'inventory', 'catalog'].includes(module);
     }
     if (currentUser.role === 'hr_officer') {
       return ['dashboard', 'hr', 'catalog', 'audit_settings'].includes(module);
@@ -1943,7 +1964,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateReport = useCallback((id: string, updates: Partial<LabReport>) => {
     setReports(prev => {
       const previousReport = prev.find(r => r.id === id);
-      const updatedList = prev.map(r => r.id === id ? { ...r, ...updates, updatedAt: new Date().toISOString() } : r);
+      const updatedList = prev.map(r => {
+        if (r.id !== id) return r;
+        const merged = { ...r, ...updates, updatedAt: new Date().toISOString() };
+        if (updates.profiles !== undefined && updates.status === undefined) {
+          let totalParams = 0;
+          let filledParams = 0;
+          (merged.profiles || []).forEach(prof => {
+            (prof.parameters || []).forEach(param => {
+              totalParams++;
+              if (String(param.result ?? '').trim() !== '') filledParams++;
+            });
+          });
+          if (filledParams > 0 && filledParams < totalParams && merged.status !== 'verified' && merged.status !== 'released') {
+            merged.status = 'medical_review';
+          } else if (filledParams > 0 && filledParams === totalParams && (merged.status === 'draft' || merged.status === 'medical_review')) {
+            merged.status = 'in_progress';
+          }
+        }
+        return merged;
+      });
       const target = updatedList.find(r => r.id === id);
       if (target) {
         realtimeSyncManager.broadcastAction('UPDATE_REPORT', target);
@@ -2010,6 +2050,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, [currentUser, logAction, addNotification, triggerAutoCloudPush, reports]);
 
+  const earnLoyaltyRef = useRef<((
+    patientPhone: string,
+    amount: number,
+    invoiceNumber: string,
+    patientName: string,
+    barcode: string,
+    options?: {
+      isBooking?: boolean;
+      visitFee?: number;
+      testsSubtotal?: number;
+      netAmount?: number;
+      customNote?: string;
+    }
+  ) => void) | null>(null);
+
   // Financial CRUD
   const addIncomeRecord = useCallback((record: Omit<IncomeRecord, 'id' | 'createdAt' | 'updatedAt'>): IncomeRecord => {
     const newRecord: IncomeRecord = {
@@ -2024,23 +2079,70 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       triggerAutoCloudPush(undefined, next);
       return next;
     });
+    const testsOnlyPaid = calculateTestsOnlyPaidAmount(newRecord, loyaltyConfig);
+    if (testsOnlyPaid > 0 && earnLoyaltyRef.current) {
+      earnLoyaltyRef.current(newRecord.patientPhone, testsOnlyPaid, newRecord.invoiceNumber, newRecord.patientName, newRecord.barcode, {
+        visitFee: newRecord.visitFee,
+        testsSubtotal: newRecord.testsSubtotal,
+        netAmount: newRecord.netAmount
+      });
+    }
     realtimeSyncManager.broadcastAction('UPDATE_INVOICE', newRecord);
     logAction('CREATE', 'INCOME', `إصدار فاتورة جديدة رقم ${newRecord.invoiceNumber} للمريض ${newRecord.patientName} بقيمة صافية ${newRecord.netAmount} ج.م`);
     return newRecord;
-  }, [logAction, triggerAutoCloudPush]);
+  }, [logAction, triggerAutoCloudPush, loyaltyConfig]);
 
   const updateIncomeRecord = useCallback((id: string, updates: Partial<IncomeRecord>) => {
+    const existingInv = latestStateRef.current.incomeRecords.find(i => i.id === id);
+    const mergedTarget: IncomeRecord | undefined = existingInv
+      ? { ...existingInv, ...updates, updatedAt: new Date().toISOString() }
+      : undefined;
+
     setIncomeRecords(prev => {
       const updatedList = prev.map(inv => inv.id === id ? { ...inv, ...updates, updatedAt: new Date().toISOString() } : inv);
-      const target = updatedList.find(i => i.id === id);
+      const target = updatedList.find(i => i.id === id) || mergedTarget;
       if (target) {
         realtimeSyncManager.broadcastAction('UPDATE_INVOICE', target);
       }
+      latestStateRef.current.incomeRecords = updatedList;
       triggerAutoCloudPush(undefined, updatedList);
       return updatedList;
     });
+
+    if (mergedTarget) {
+      const t = mergedTarget;
+      // Sync payment fields onto linked LabReport immediately
+      setReports(prevReps => prevReps.map(rep => {
+        const matches = rep.invoiceId === t.id ||
+          (t.labNumber && (rep.reportNumber === t.labNumber || rep.patient.labNumber === t.labNumber)) ||
+          (t.barcode && rep.patient.barcode === t.barcode);
+        if (!matches) return rep;
+        return {
+          ...rep,
+          patient: {
+            ...rep.patient,
+            paidAmount: t.paidAmount,
+            remainingAmount: t.remainingAmount,
+            paymentStatus: t.paymentStatus,
+            paymentMethod: t.paymentMethod
+          },
+          updatedAt: new Date().toISOString()
+        };
+      }));
+
+      // Immediate cumulative loyalty earning & auto-upgrade on payment/settlement
+      const testsOnlyPaid = calculateTestsOnlyPaidAmount(t, loyaltyConfig);
+      if (testsOnlyPaid > 0 && earnLoyaltyRef.current) {
+        earnLoyaltyRef.current(t.patientPhone, testsOnlyPaid, t.invoiceNumber, t.patientName, t.barcode, {
+          visitFee: t.visitFee,
+          testsSubtotal: t.testsSubtotal,
+          netAmount: t.netAmount
+        });
+      }
+    }
+
     logAction('UPDATE', 'INCOME', `تعديل الفاتورة رقم ${id}`);
-  }, [logAction, triggerAutoCloudPush]);
+  }, [logAction, triggerAutoCloudPush, loyaltyConfig]);
 
   const deleteIncomeRecord = useCallback((id: string) => {
     const inv = incomeRecords.find(i => i.id === id);
@@ -2792,6 +2894,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       profiles: generatedProfiles,
       staff: {
         ...(staffSignatures || DEFAULT_STAFF),
+        ...(patient.responsibleDoctor ? { pathologist: patient.responsibleDoctor, showPathologist: true } : {}),
         ...(patient.phlebotomist ? { phlebotomist: patient.phlebotomist, showPhlebotomist: true } : {}),
         ...(patient.visitSpecialist ? { visitCoordinator: patient.visitSpecialist, showVisitCoordinator: true } : {}),
         ...(patient.branchRepresentative && !patient.visitSpecialist ? { visitCoordinator: patient.branchRepresentative, showVisitCoordinator: true } : {})
@@ -2841,13 +2944,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       visitAddress: patient.homeAddress || '',
       visitSpecialist: patient.visitSpecialist || '',
       branchRepresentative: patient.branchRepresentative || '',
+      receptionistName: patient.receptionistName || patient.branchRepresentative || '',
+      responsibleDoctor: patient.responsibleDoctor || staffSignatures?.pathologist || '',
       branchId: patient.branchId || 'branch-behteem',
+      branchName: patient.branchName || '',
       netAmount: net,
       paidAmount: paid,
       remainingAmount: remaining,
       paymentMethod: (patient.paymentMethod as any) || 'cash',
       paymentStatus: pStatus,
-      cashierName: currentUser?.nameAr || 'المسؤول',
+      cashierName: patient.receptionistName || patient.branchRepresentative || currentUser?.nameAr || 'المسؤول',
       branch: patient.branchName || patient.branchAddress || 'الفرع الرئيسي - بهتيم',
       syncStatus: 'synced',
       createdAt: new Date().toISOString(),
@@ -2935,8 +3041,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       console.warn('Notification warning:', notifErr);
     }
 
+    // Immediate loyalty points earning on admission when payment > 0 (or card auto-issue)
+    const testsPaidOnAdmission = calculateTestsOnlyPaidAmount(newInvoice, loyaltyConfig);
+    if ((testsPaidOnAdmission > 0 || loyaltyConfig.autoCreateCardOnBooking !== false) && earnLoyaltyRef.current) {
+      earnLoyaltyRef.current(
+        newInvoice.patientPhone,
+        testsPaidOnAdmission,
+        newInvoice.invoiceNumber,
+        newInvoice.patientName,
+        newInvoice.barcode,
+        {
+          isBooking: true,
+          visitFee: newInvoice.visitFee,
+          testsSubtotal: newInvoice.testsSubtotal,
+          netAmount: newInvoice.netAmount
+        }
+      );
+    }
+
     return newReport;
-  }, [currentUser, logAction, addNotification, buildFullSyncSnapshot, testCatalog, packages, diagnosticProfiles, staffSignatures, githubConfig]);
+  }, [currentUser, logAction, addNotification, buildFullSyncSnapshot, testCatalog, packages, diagnosticProfiles, staffSignatures, githubConfig, loyaltyConfig]);
 
 
   // Loyalty Program Helpers
@@ -2959,6 +3083,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return loyaltyProfiles.find(p => normalizePhoneKey(p.phone) === cleanPhone);
   }, [loyaltyProfiles]);
 
+  const normalizePatientNameKey = (name?: string) =>
+    String(name || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي');
+
   const earnLoyaltyPoints = useCallback((
     patientPhone: string,
     amount: number,
@@ -2974,7 +3107,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   ) => {
     const cleanPhone = normalizePhoneKey(patientPhone);
-    if (!cleanPhone) return;
+    const cleanName = normalizePatientNameKey(patientName);
+    if (!cleanPhone && !cleanName) return;
 
     // Strict tests-only paid amount calculation excluding visit fees
     let testsPaid = Math.max(0, amount);
@@ -2987,29 +3121,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }, loyaltyConfig);
     }
 
-    const pointsToEarn = pointsForAmount(testsPaid, loyaltyConfig);
+    const totalPointsForPayment = pointsForAmount(testsPaid, loyaltyConfig);
     const normalizedInv = normalizeInvoiceRef(invoiceNumber);
 
     setLoyaltyProfiles(prev => {
-      const existing = prev.find(p => normalizePhoneKey(p.phone) === cleanPhone);
+      const existing = prev.find(p =>
+        (cleanPhone && normalizePhoneKey(p.phone) === cleanPhone) ||
+        (!cleanPhone && cleanName && normalizePatientNameKey(p.patientName) === cleanName)
+      );
       let updatedList: PatientLoyaltyProfile[];
 
       if (existing) {
-        if ((invoiceNumber || normalizedInv) && hasEarnedForInvoice(existing, invoiceNumber)) return prev;
-        const newTotal = existing.totalPoints + pointsToEarn;
-        const newSpent = (existing.lifetimeSpent || 0) + testsPaid;
+        // Calculate already credited points & paid amount for this invoice to support partial->paid cumulative deltas!
+        const invTxs = (existing.transactions || []).filter(t => {
+          if (t.type !== 'earn' || !(t.points > 0)) return false;
+          if (invoiceNumber && t.invoiceNumber === invoiceNumber) return true;
+          if (normalizedInv && t.invoiceNumber && normalizeInvoiceRef(t.invoiceNumber) === normalizedInv) return true;
+          if (normalizedInv && t.description && normalizeInvoiceRef(t.description).includes(normalizedInv)) return true;
+          return false;
+        });
+
+        const alreadyCreditedPts = invTxs.reduce((s, t) => s + (Number(t.points) || 0), 0);
+        const alreadyCreditedAmt = invTxs.reduce((s, t) => s + (Number(t.amountEGP) || 0), 0);
+
+        if ((invoiceNumber || normalizedInv) && alreadyCreditedPts >= totalPointsForPayment && totalPointsForPayment > 0) {
+          return prev;
+        }
+        if (totalPointsForPayment <= 0 && (invoiceNumber || normalizedInv) && hasEarnedForInvoice(existing, invoiceNumber)) {
+          return prev;
+        }
+
+        const deltaPoints = Math.max(0, totalPointsForPayment - alreadyCreditedPts);
+        const deltaPaid = Math.max(0, testsPaid - alreadyCreditedAmt);
+        if (deltaPoints <= 0 && deltaPaid <= 0) return prev;
+
+        const newTotal = existing.totalPoints + deltaPoints;
+        const newSpent = (existing.lifetimeSpent || 0) + deltaPaid;
         const ptsTier = computeLoyaltyTier(newTotal, loyaltyConfig);
+        const existingTierIdx = LOYALTY_TIER_ORDER.indexOf(existing.tier || 'Silver');
+        const ptsTierIdx = LOYALTY_TIER_ORDER.indexOf(ptsTier);
+        // Always upgrade automatically when earned points qualify for a higher tier
         const keepManualTier = Boolean(
           existing.manualTierOverride &&
           existing.tier &&
-          LOYALTY_TIER_ORDER.indexOf(ptsTier) <= LOYALTY_TIER_ORDER.indexOf(existing.tier)
+          ptsTierIdx <= existingTierIdx
         );
-        const newTier = keepManualTier ? existing.tier : ptsTier;
+        const newTier = keepManualTier ? existing.tier : (ptsTierIdx >= existingTierIdx ? ptsTier : existing.tier);
         const upgradedCardNumber = keepManualTier
           ? (existing.cardNumber || existing.barcode)
           : syncCardNumberTier(existing.cardNumber, newTier, existing.barcode || barcode);
         const updatedProfile: PatientLoyaltyProfile = {
           ...existing,
+          phone: existing.phone || patientPhone.trim(),
           patientName: (existing.patientName && existing.patientName !== 'عميل مسجل') ? existing.patientName : (patientName || existing.patientName),
           totalPoints: newTotal,
           tier: newTier,
@@ -3022,10 +3185,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               id: `tx-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
               date: new Date().toISOString().split('T')[0],
               type: 'earn',
-              points: pointsToEarn,
-              description: `اكتساب نقاط حجز تحاليل (فاتورة: ${invoiceNumber}) - مبلغ التحاليل: ${testsPaid} ج.م ${options?.visitFee ? `(مستبعد رسوم الزيارة ${options.visitFee} ج.م)` : ''}`,
+              points: deltaPoints,
+              description: alreadyCreditedPts > 0
+                ? `استكمال نقاط سداد فاتورة (${invoiceNumber}) - فرق سداد تحاليل: ${deltaPaid} ج.م`
+                : `اكتساب نقاط حجز تحاليل (فاتورة: ${invoiceNumber}) - مبلغ التحاليل: ${deltaPaid} ج.م ${options?.visitFee ? `(مستبعد رسوم الزيارة ${options.visitFee} ج.م)` : ''}`,
               invoiceNumber,
-              amountEGP: testsPaid
+              amountEGP: deltaPaid
             },
             ...(existing.transactions || [])
           ]
@@ -3034,10 +3199,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updatedList = prev.map(p => p.patientId === existing.patientId ? updatedProfile : p);
         try { realtimeSyncManager.broadcastAction('UPDATE_LOYALTY', updatedProfile); } catch {}
       } else {
+        if (totalPointsForPayment <= 0 && loyaltyConfig.autoCreateCardOnBooking === false) return prev;
         // Automatically create a smart card and profile for this patient!
         const autoProfile = createAutoLoyaltyProfile({
           patientName: patientName || 'عميل مسجل',
-          phone: patientPhone.trim(),
+          phone: (patientPhone || '').trim() || barcode || 'غير مسجل',
           barcode,
           testsPaidAmount: testsPaid,
           invoiceNumber,
@@ -3053,46 +3219,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     triggerAutoCloudPush();
-    logAction('LOYALTY', 'LOYALTY', `إضافة ${pointsToEarn} نقطة ولاء للعميل ${patientName} (${patientPhone}) عن تحاليل مدفوعة بقيمة ${testsPaid} ج.م`);
+    logAction('LOYALTY', 'LOYALTY', `تحديث فوري لنقاط الولاء للعميل ${patientName} (${patientPhone}) عن تحاليل مدفوعة بقيمة ${testsPaid} ج.م`);
   }, [loyaltyConfig, logAction, triggerAutoCloudPush]);
 
-  // النقاط التلقائية: تُمنح لكل فاتورة جديدة مرة واحدة فقط أياً كان مسار إنشاء الفاتورة ومحسوبة على التحاليل فقط
-  const loyaltyAutoEarnSinceRef = useRef<number>(0);
+  earnLoyaltyRef.current = earnLoyaltyPoints;
+
+  // النقاط التلقائية الفورية عند إنشاء الفاتورة أو سداد أي دفعة لاحقاً (تدعم الفروقات التراكمية والترقية التلقائية)
   const loyaltyAutoEarnSeenRef = useRef<Set<string>>(new Set());
   useEffect(() => {
-    if (!loyaltyAutoEarnSinceRef.current) {
-      let savedSince = 0;
-      try { savedSince = Number(localStorage.getItem(`${STORAGE_PREFIX}loyalty_auto_since`) || 0); } catch (e) { savedSince = 0; }
-      const since = savedSince || Date.now();
-      loyaltyAutoEarnSinceRef.current = since;
-      if (!savedSince) {
-        try { localStorage.setItem(`${STORAGE_PREFIX}loyalty_auto_since`, String(since)); } catch (e) { /* ignore */ }
-      }
-    }
-    const sinceStamp = loyaltyAutoEarnSinceRef.current;
     incomeRecords.forEach(inv => {
       const invNo = inv.invoiceNumber;
       const normRef = normalizeInvoiceRef(invNo || inv.labNumber);
-      if (!invNo || !normRef || loyaltyAutoEarnSeenRef.current.has(normRef)) return;
-      const created = new Date(inv.createdAt || inv.updatedAt || '').getTime();
-      if (!created || isNaN(created) || created < sinceStamp) {
-        loyaltyAutoEarnSeenRef.current.add(normRef);
-        return;
-      }
+      if (!invNo || !normRef) return;
       const testsOnlyPaid = calculateTestsOnlyPaidAmount(inv, loyaltyConfig);
+      const expectedPts = pointsForAmount(testsOnlyPaid, loyaltyConfig);
       const cleanInvPhone = normalizePhoneKey(inv.patientPhone);
-      if (!cleanInvPhone || pointsForAmount(testsOnlyPaid, loyaltyConfig) <= 0) return;
-      const profile = loyaltyProfiles.find(p => normalizePhoneKey(p.phone) === cleanInvPhone);
-      if (profile && hasEarnedForInvoice(profile, invNo)) {
-        loyaltyAutoEarnSeenRef.current.add(normRef);
-        return;
-      }
-      const alreadyCredited = profile?.transactions?.some(t =>
-        (t.invoiceNumber && normalizeInvoiceRef(t.invoiceNumber) === normRef) ||
-        (t.points > 0 && t.type === 'earn' && Math.abs(new Date(t.date).getTime() - created) < 2 * 60 * 1000 && t.amountEGP === testsOnlyPaid)
+      const cleanInvName = normalizePatientNameKey(inv.patientName);
+      if ((!cleanInvPhone && !cleanInvName) || expectedPts <= 0) return;
+
+      const seenSig = `${normRef}:${expectedPts}`;
+      if (loyaltyAutoEarnSeenRef.current.has(seenSig)) return;
+
+      const profile = loyaltyProfiles.find(p =>
+        (cleanInvPhone && normalizePhoneKey(p.phone) === cleanInvPhone) ||
+        (!cleanInvPhone && cleanInvName && normalizePatientNameKey(p.patientName) === cleanInvName)
       );
-      loyaltyAutoEarnSeenRef.current.add(normRef);
-      if (alreadyCredited) return;
+      const existingPtsForInv = (profile?.transactions || [])
+        .filter(t => t.type === 'earn' && t.points > 0 && (
+          t.invoiceNumber === invNo ||
+          (t.invoiceNumber && normalizeInvoiceRef(t.invoiceNumber) === normRef) ||
+          (t.description && normalizeInvoiceRef(t.description).includes(normRef))
+        ))
+        .reduce((s, t) => s + (Number(t.points) || 0), 0);
+
+      loyaltyAutoEarnSeenRef.current.add(seenSig);
+      if (existingPtsForInv >= expectedPts) return;
+
       earnLoyaltyPoints(inv.patientPhone, testsOnlyPaid, invNo, inv.patientName, inv.barcode, {
         visitFee: inv.visitFee,
         testsSubtotal: inv.testsSubtotal,
@@ -3397,12 +3559,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (existing) {
         const newTotal = existing.totalPoints + points;
         const ptsTier = computeLoyaltyTier(newTotal, loyaltyConfig);
+        const existingTierIdx = LOYALTY_TIER_ORDER.indexOf(existing.tier || 'Silver');
+        const ptsTierIdx = LOYALTY_TIER_ORDER.indexOf(ptsTier);
         const keepManualTier = Boolean(
           existing.manualTierOverride &&
           existing.tier &&
-          LOYALTY_TIER_ORDER.indexOf(ptsTier) <= LOYALTY_TIER_ORDER.indexOf(existing.tier)
+          ptsTierIdx <= existingTierIdx
         );
-        const nextTier = keepManualTier ? existing.tier : ptsTier;
+        const nextTier = keepManualTier ? existing.tier : (ptsTierIdx >= existingTierIdx ? ptsTier : existing.tier);
         const updatedProfile: PatientLoyaltyProfile = {
           ...existing,
           totalPoints: newTotal,
@@ -3748,7 +3912,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return { ...prof, parameters: updatedParams };
         });
 
-        return { ...rep, profiles: updatedProfiles, updatedAt: new Date().toISOString() };
+        let totalParams = 0;
+        let filledParams = 0;
+        updatedProfiles.forEach(pr => {
+          (pr.parameters || []).forEach(pm => {
+            totalParams++;
+            if (String(pm.result ?? '').trim() !== '') filledParams++;
+          });
+        });
+        const nextStatus = (filledParams > 0 && filledParams < totalParams && rep.status !== 'verified' && rep.status !== 'released')
+          ? 'medical_review'
+          : (filledParams === totalParams && totalParams > 0 && (rep.status === 'draft' || rep.status === 'medical_review') ? 'in_progress' : rep.status);
+
+        return { ...rep, profiles: updatedProfiles, status: nextStatus, updatedAt: new Date().toISOString() };
       }
       return rep;
     }));
@@ -4023,7 +4199,7 @@ const recordAttendance = useCallback((employeeId: string, status: AttendanceReco
     logAction('DELETE', 'SETTINGS', `حذف عامل من الدليل: ${id}`);
   }, [logAction, githubConfig, buildFullSyncSnapshot]);
 
-  // Lab Info update
+  // Lab Info & Facilities (Branches) CRUD with permanent localStorage + Cloud sync
   const updateLabInfo = useCallback((info: LabInfo) => {
     setLabInfo(info);
     safeSetLocalStorage(LAB_INFO_KEY, JSON.stringify(info));
@@ -4037,6 +4213,85 @@ const recordAttendance = useCallback((employeeId: string, status: AttendanceReco
         .catch(() => {});
     }
     logAction('UPDATE', 'SETTINGS', 'تحديث بيانات وهوية المعمل وأرقام التواصل');
+  }, [logAction, githubConfig, buildFullSyncSnapshot]);
+
+  const updateFacilities = useCallback((list: LabFacility[]) => {
+    const nowIso = new Date().toISOString();
+    const nextIds = new Set(list.map(f => f.id).filter(Boolean));
+    setFacilities(prev => {
+      prev.forEach(old => {
+        if (old.id && !nextIds.has(old.id)) {
+          markDeleted('facilities', old.id);
+        }
+      });
+      const stamped = list.map(f => {
+        if (f.id) unmarkDeleted('facilities', f.id);
+        return { ...f, updatedAt: nowIso };
+      });
+      safeSetLocalStorage(FACILITIES_KEY, JSON.stringify(stamped));
+      latestStateRef.current.facilities = stamped;
+      if (githubConfig.token && githubConfig.autoSync) {
+        setPendingCloudPush(true);
+        pushFullStoreToGitHub(githubConfig, buildFullSyncSnapshot({ facilities: stamped }))
+          .then(res => { if (res.success) setPendingCloudPush(false); })
+          .catch(() => {});
+      }
+      return stamped;
+    });
+    logAction('UPDATE', 'SETTINGS', `تحديث بيانات فروع المعمل (${list.length} فرع)`);
+  }, [logAction, githubConfig, buildFullSyncSnapshot]);
+
+  const addFacility = useCallback((facility: LabFacility) => {
+    const nowIso = new Date().toISOString();
+    if (facility.id) unmarkDeleted('facilities', facility.id);
+    const stamped = { ...facility, updatedAt: nowIso };
+    setFacilities(prev => {
+      const next = [...prev, stamped];
+      safeSetLocalStorage(FACILITIES_KEY, JSON.stringify(next));
+      latestStateRef.current.facilities = next;
+      if (githubConfig.token && githubConfig.autoSync) {
+        setPendingCloudPush(true);
+        pushFullStoreToGitHub(githubConfig, buildFullSyncSnapshot({ facilities: next }))
+          .then(res => { if (res.success) setPendingCloudPush(false); })
+          .catch(() => {});
+      }
+      return next;
+    });
+    logAction('CREATE', 'SETTINGS', `إضافة فرع جديد: ${facility.nameAr}`);
+  }, [logAction, githubConfig, buildFullSyncSnapshot]);
+
+  const updateFacility = useCallback((id: string, updates: Partial<LabFacility>) => {
+    const nowIso = new Date().toISOString();
+    setFacilities(prev => {
+      const next = prev.map(f => f.id === id ? { ...f, ...updates, updatedAt: nowIso } : f);
+      safeSetLocalStorage(FACILITIES_KEY, JSON.stringify(next));
+      latestStateRef.current.facilities = next;
+      if (githubConfig.token && githubConfig.autoSync) {
+        setPendingCloudPush(true);
+        pushFullStoreToGitHub(githubConfig, buildFullSyncSnapshot({ facilities: next }))
+          .then(res => { if (res.success) setPendingCloudPush(false); })
+          .catch(() => {});
+      }
+      return next;
+    });
+    logAction('UPDATE', 'SETTINGS', `تعديل بيانات الفرع: ${id}`);
+  }, [logAction, githubConfig, buildFullSyncSnapshot]);
+
+  const deleteFacility = useCallback((id: string) => {
+    markDeleted('facilities', id);
+    setFacilities(prev => {
+      const next = prev.filter(f => f.id !== id);
+      safeSetLocalStorage(FACILITIES_KEY, JSON.stringify(next));
+      latestStateRef.current.facilities = next;
+      if (githubConfig.token && githubConfig.autoSync) {
+        setPendingCloudPush(true);
+        pushFullStoreToGitHub(githubConfig, buildFullSyncSnapshot({ facilities: next }))
+          .then(res => { if (res.success) setPendingCloudPush(false); })
+          .catch(() => {});
+      }
+      return next;
+    });
+    logAction('DELETE', 'SETTINGS', `حذف الفرع: ${id}`);
   }, [logAction, githubConfig, buildFullSyncSnapshot]);
 
   // Staff Signatures & Options
@@ -4264,6 +4519,7 @@ const recordAttendance = useCallback((employeeId: string, status: AttendanceReco
       staffSignatures,
       staffSignatureOptions,
       labInfo,
+      facilities,
       auditLogs: auditLogs.slice(0, 100)
     };
     const jsonStr = JSON.stringify(payload, null, 2);
@@ -4276,7 +4532,7 @@ const recordAttendance = useCallback((employeeId: string, status: AttendanceReco
     URL.revokeObjectURL(url);
     logAction('BACKUP', 'SETTINGS', 'تصدير نسخة احتياطية موحدة شاملة لبيانات المعمل');
     return jsonStr;
-  }, [reports, incomeRecords, loyaltyProfiles, loyaltyConfig, inventory, expenses, dailyCloseouts, employees, labToLabOrders, testCatalog, packages, diagnosticProfiles, staffMembers, staffSignatures, staffSignatureOptions, labInfo, auditLogs, logAction]);
+  }, [reports, incomeRecords, loyaltyProfiles, loyaltyConfig, inventory, expenses, dailyCloseouts, employees, labToLabOrders, testCatalog, packages, diagnosticProfiles, staffMembers, staffSignatures, staffSignatureOptions, labInfo, facilities, auditLogs, logAction]);
 
   const importBackup = useCallback(async (backupJson: string): Promise<{ success: boolean; message: string }> => {
     try {
@@ -4293,6 +4549,7 @@ const recordAttendance = useCallback((employeeId: string, status: AttendanceReco
       if (data.packages) setPackages(data.packages);
       if (data.diagnosticProfiles) setDiagnosticProfiles(data.diagnosticProfiles);
       if (data.staffMembers) setStaffMembers(data.staffMembers);
+      if (data.facilities) setFacilities(data.facilities);
       if (data.staffSignatures) {
         stampSetting('staffSignatures');
         setStaffSignatures({ ...DEFAULT_STAFF, ...data.staffSignatures });
@@ -4871,6 +5128,10 @@ const recordAttendance = useCallback((employeeId: string, status: AttendanceReco
     labInfo,
     updateLabInfo,
     facilities,
+    updateFacilities,
+    addFacility,
+    updateFacility,
+    deleteFacility,
     staffMembers,
     updateStaffMembers,
     addStaffMember,

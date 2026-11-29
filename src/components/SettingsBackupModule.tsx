@@ -1,15 +1,10 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
-  Lock,
   Download,
   Upload,
-  Shield,
   KeyRound,
   RefreshCw,
-  AlertTriangle,
-  Building,
-  CheckCircle2,
   HardDrive,
   Smartphone,
   Laptop,
@@ -17,6 +12,7 @@ import {
 } from 'lucide-react';
 import { PWAInstallModal } from './PWAInstallModal';
 import { WhatsAppAlertSettings } from './WhatsAppAlertSettings';
+import { StaffAndFacilitiesManager } from './StaffAndFacilitiesManager';
 
 export const SettingsBackupModule: React.FC = () => {
   const {
@@ -24,6 +20,14 @@ export const SettingsBackupModule: React.FC = () => {
     importBackup,
     resetToDefaultData,
     clearPatientRecordsOnly,
+    staffMembers,
+    updateStaffMembers,
+    facilities,
+    updateFacilities,
+    staffSignatures,
+    updateStaffSignatures,
+    labInfo,
+    updateLabInfo,
     currentUser,
     language
   } = useApp();
@@ -280,29 +284,20 @@ export const SettingsBackupModule: React.FC = () => {
       {/* WhatsApp Report Approval Alerts */}
       <WhatsAppAlertSettings />
 
-      {/* Lab Facilities & Reset Settings */}
+      {/* Dynamic Lab Info, Staff, Branches & Default Signatures Manager */}
+      <StaffAndFacilitiesManager
+        staffMembers={staffMembers}
+        onUpdateStaffMembers={updateStaffMembers}
+        facilities={facilities}
+        onUpdateFacilities={updateFacilities}
+        defaultSignatures={staffSignatures}
+        onUpdateDefaultSignatures={updateStaffSignatures}
+        labInfo={labInfo}
+        onUpdateLabInfo={updateLabInfo}
+      />
+
+      {/* Danger Zone & Reset Controls */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-        <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2 border-b pb-2">
-          <Building className="w-4 h-4 text-rose-800" />
-          <span>بيانات معامل RT المعتمدة:</span>
-        </h3>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 bg-slate-50 rounded border">
-            <span className="text-slate-500 block">اسم المنشأة الطبية:</span>
-            <span className="font-bold text-slate-900">معامل RT للتشخيص والتحاليل الطبية</span>
-          </div>
-
-          <div className="p-3 bg-slate-50 rounded border">
-            <span className="text-slate-500 block">المدير الطبي ورئيس مجلس الإدارة:</span>
-            <span className="font-bold text-rose-950">أ.د. رامي مختار</span>
-          </div>
-
-          <div className="p-3 bg-slate-50 rounded border">
-            <span className="text-slate-500 block">رقم الترخيص الطبي:</span>
-            <span className="font-mono font-bold text-slate-900">EGY-MED-48201</span>
-          </div>
-        </div>
 
         {/* Clean Patient Records Only (Production Readiness) */}
         {currentUser.role === 'admin_ceo' && (

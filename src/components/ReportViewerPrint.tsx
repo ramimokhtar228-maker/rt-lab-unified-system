@@ -42,6 +42,7 @@ interface ReportViewerPrintProps {
   onOpenLabInfoModal?: () => void;
   onOpenIllustrationsModal?: (profileId: string) => void;
   onOpenSmartReport?: () => void;
+  onExportFinished?: () => void;
 }
 
 export const ReportViewerPrint: React.FC<ReportViewerPrintProps> = ({
@@ -50,7 +51,8 @@ export const ReportViewerPrint: React.FC<ReportViewerPrintProps> = ({
   onOpenInvoice,
   onOpenLabInfoModal,
   onOpenIllustrationsModal,
-  onOpenSmartReport
+  onOpenSmartReport,
+  onExportFinished
 }) => {
   const { 
     labInfo, 
@@ -128,7 +130,10 @@ export const ReportViewerPrint: React.FC<ReportViewerPrintProps> = ({
   const handleDownloadPDF = async () => {
     const nowIso = new Date().toISOString();
     try {
+      setIsGeneratingPDF(true);
+      await downloadReportPDF(safeReport, labInfo, showVisualChart, renderOptions);
       updateReport(report.id, {
+        status: 'released',
         patient: {
           ...report.patient,
           reportingDate: nowIso,
@@ -136,10 +141,7 @@ export const ReportViewerPrint: React.FC<ReportViewerPrintProps> = ({
         },
         updatedAt: nowIso
       });
-    } catch {}
-    try {
-      setIsGeneratingPDF(true);
-      await downloadReportPDF(safeReport, labInfo, showVisualChart, renderOptions);
+      onExportFinished?.();
     } catch (err) {
       console.error('Failed to generate PDF:', err);
       openPrintReportWindow(safeReport, labInfo, showVisualChart, renderOptions);
@@ -181,7 +183,20 @@ export const ReportViewerPrint: React.FC<ReportViewerPrintProps> = ({
   };
 
   const handlePPTX = async () => {
+    const nowIso = new Date().toISOString();
     await exportReportToPPTX(safeReport, labInfo, showVisualChart);
+    try {
+      updateReport(report.id, {
+        status: 'released',
+        patient: {
+          ...report.patient,
+          reportingDate: nowIso,
+          sampleDate: report.patient?.sampleDate || report.createdAt || nowIso
+        },
+        updatedAt: nowIso
+      });
+    } catch {}
+    onExportFinished?.();
   };
 
   const formatDoctorDisplay = () => {

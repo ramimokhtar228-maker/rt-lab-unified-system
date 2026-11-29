@@ -25,6 +25,7 @@ import {
 import { WhatsAppBookingModal } from './WhatsAppBookingModal';
 import { LabReport } from '../types';
 import { LAB_CATALOG } from '../data/labCatalog';
+import { INITIAL_INDIVIDUAL_TESTS } from '../data/individualTestsData';
 
 export const WorklistModule: React.FC = () => {
   const {
@@ -42,7 +43,7 @@ export const WorklistModule: React.FC = () => {
   } = useApp();
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'verified' | 'requested_cases'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'verified'>('all');
   const [whatsAppReport, setWhatsAppReport] = useState<LabReport | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [isSyncingCases, setIsSyncingCases] = useState(false);
@@ -80,11 +81,9 @@ export const WorklistModule: React.FC = () => {
       const matchesStatus =
         statusFilter === 'all'
           ? true
-          : statusFilter === 'requested_cases'
-          ? ['دينا', 'هند', 'منار'].some(n => fullName.includes(n))
           : statusFilter === 'pending'
-          ? r.status === 'draft' || r.status === 'in_progress'
-          : r.status === 'verified';
+          ? r.status === 'draft' || r.status === 'in_progress' || r.status === 'medical_review'
+          : r.status === 'verified' || r.status === 'released';
 
       const matchesCategory =
         categoryFilter === 'all'
@@ -95,6 +94,10 @@ export const WorklistModule: React.FC = () => {
     });
 
     return result.sort((a, b) => {
+      const nameA = (a.patient?.fullName || '').trim();
+      const nameB = (b.patient?.fullName || '').trim();
+      const comp = nameA.localeCompare(nameB, 'ar', { sensitivity: 'base' });
+      if (comp !== 0) return comp;
       const timeA = new Date(a.updatedAt || a.createdAt || 0).getTime();
       const timeB = new Date(b.updatedAt || b.createdAt || 0).getTime();
       return timeB - timeA;
@@ -188,14 +191,6 @@ export const WorklistModule: React.FC = () => {
               }`}
             >
               الكل ({reports.length})
-            </button>
-            <button
-              onClick={() => setStatusFilter('requested_cases')}
-              className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
-                statusFilter === 'requested_cases' ? 'bg-rose-700 text-white shadow-sm' : 'text-rose-700 hover:text-rose-900 bg-rose-50'
-              }`}
-            >
-              ✨ دينا · هند · منار ({reports.filter(r => ['دينا', 'هند', 'منار'].some(n => (r.patient?.fullName || '').includes(n))).length})
             </button>
             <button
               onClick={() => setStatusFilter('pending')}
@@ -401,19 +396,32 @@ export const WorklistModule: React.FC = () => {
         const visitFee = isHome ? Number(whatsAppReport.patient.visitFee ?? linkedInv?.visitFee ?? 0) : 0;
         const testsDetails =
           linkedInv?.tests && linkedInv.tests.length > 0
-            ? linkedInv.tests.map(t => ({
-                nameAr: t.nameAr || t.nameEn || t.code || 'تحليل مخبري',
-                nameEn: t.nameEn || t.nameAr || t.code || 'Lab Test',
-                code: t.code || 'TEST',
-                price: Number(t.price) || 0
-              }))
+            ? linkedInv.tests.map(t => {
+                const indMatch = INITIAL_INDIVIDUAL_TESTS.find(
+                  ind =>
+                    ind.code.toUpperCase() === (t.code || '').toUpperCase() ||
+                    ind.nameEn.toUpperCase() === (t.nameEn || '').toUpperCase() ||
+                    ind.nameAr === t.nameAr
+                );
+                return {
+                  nameAr: t.nameAr || t.nameEn || t.code || 'تحليل مخبري',
+                  nameEn: t.nameEn || t.nameAr || t.code || 'Lab Test',
+                  code: t.code || 'TEST',
+                  price: Number(t.price) || 0,
+                  fastingInstructions: indMatch?.fastingInstructions
+                };
+              })
             : whatsAppReport.profiles.map(pr => {
                 const catMatch = LAB_CATALOG.find(c => c.code.toUpperCase() === (pr.profileCode || '').toUpperCase());
+                const indMatch = INITIAL_INDIVIDUAL_TESTS.find(
+                  ind => ind.code.toUpperCase() === (pr.profileCode || '').toUpperCase()
+                );
                 return {
                   nameAr: pr.titleAr || pr.titleEn,
                   nameEn: pr.titleEn || pr.titleAr,
                   code: pr.profileCode,
-                  price: Number((pr as any).price || catMatch?.profilePrice) || 250
+                  price: Number((pr as any).price || catMatch?.profilePrice) || 250,
+                  fastingInstructions: indMatch?.fastingInstructions
                 };
               });
         const testsSub =

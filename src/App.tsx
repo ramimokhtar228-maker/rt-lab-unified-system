@@ -14,7 +14,7 @@ import { LoyaltyModule } from './components/LoyaltyModule';
 import { LabToLabModule } from './components/LabToLabModule';
 import { InventoryModule } from './components/InventoryModule';
 import { HRModule } from './components/HRModule';
-import { ManagementReportsModule } from './components/ManagementReportsModule';
+import { MedicalReviewModule } from './components/MedicalReviewModule';
 import { CatalogBrowser } from './components/CatalogBrowser';
 import { SettingsBackupModule } from './components/SettingsBackupModule';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
@@ -40,6 +40,7 @@ import {
 } from './types';
 import { LAB_CATALOG, INITIAL_INDIVIDUAL_TESTS, DEFAULT_STAFF } from './data/labCatalog';
 import { exportReportToPPTX } from './utils/pptxExport';
+import { downloadReportPDF } from './utils/pdfExport';
 import { formatWhatsAppMessage, openWhatsApp } from './utils/whatsapp';
 import { X, FlaskConical, PlusCircle } from 'lucide-react';
 
@@ -99,6 +100,22 @@ const AppContent: React.FC = () => {
   const handlePrintReport = (report: LabReport) => {
     setSelectedReportId(report.id);
     setIsPrintPreviewActive(true);
+  };
+
+  // عند حفظ أو تصدير النتيجة PDF أو PowerPoint يتم تحويل ملف المريض كاملاً إلى صفحة النتائج المنتهية
+  const markReportFinished = (report: LabReport) => {
+    const nowIso = new Date().toISOString();
+    updateReport(report.id, {
+      status: 'released',
+      patient: {
+        ...report.patient,
+        sampleDate: report.patient?.sampleDate || report.createdAt || nowIso,
+        reportingDate: nowIso
+      },
+      updatedAt: nowIso
+    });
+    setIsPrintPreviewActive(false);
+    setActiveTab('reports_archive');
   };
 
   const handleDuplicateReport = (report: LabReport) => {
@@ -189,6 +206,7 @@ const AppContent: React.FC = () => {
                 setActiveSmartReport(currentReport);
                 setSmartReportModalOpen(true);
               }}
+              onExportFinished={() => markReportFinished(currentReport)}
             />
           </div>
         ) : (
@@ -196,6 +214,12 @@ const AppContent: React.FC = () => {
             {activeTab === 'dashboard' && <DashboardModule />}
             {activeTab === 'admission' && <AdmissionModule onOpenInvoice={(rep) => setPatientInvoiceModalReport(rep)} />}
             {activeTab === 'worklist' && <WorklistModule />}
+            {activeTab === 'medical_review' && (
+              <MedicalReviewModule
+                onSelectReport={handleSelectReport}
+                onPreviewReport={handlePrintReport}
+              />
+            )}
 
             {/* Diagnostic Report Editor */}
             {activeTab === 'diagnostic_editor' && (
@@ -210,7 +234,14 @@ const AppContent: React.FC = () => {
                       const msg = formatWhatsAppMessage(currentReport, labInfo);
                       openWhatsApp(currentReport.patient.phone, msg);
                     }}
-                    onExportPPTX={() => exportReportToPPTX(currentReport, labInfo)}
+                    onExportPDF={async () => {
+                      await downloadReportPDF(currentReport, labInfo, true);
+                      markReportFinished(currentReport);
+                    }}
+                    onExportPPTX={async () => {
+                      await exportReportToPPTX(currentReport, labInfo);
+                      markReportFinished(currentReport);
+                    }}
                     onOpenCatalog={() => setCatalogModalOpen(true)}
                     onOpenManualTest={() => setManualTestModalOpen(true)}
                     onOpenInvoice={() => setPatientInvoiceModalReport(currentReport)}
@@ -269,7 +300,6 @@ const AppContent: React.FC = () => {
             {/* Admin Modules */}
             {activeTab === 'inventory' && <InventoryModule />}
             {activeTab === 'hr' && <HRModule />}
-          {activeTab === 'management_reports' && <ManagementReportsModule />}
             {activeTab === 'catalog' && (
               <CatalogBrowser
                 catalog={diagnosticProfiles}

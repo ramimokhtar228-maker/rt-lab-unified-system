@@ -48,7 +48,8 @@ import {
   ListFilter,
   RefreshCw,
   Users,
-  ClipboardList
+  ClipboardList,
+  Download
 } from 'lucide-react';
 
 interface ReportEditorProps {
@@ -57,6 +58,7 @@ interface ReportEditorProps {
   onSaveToArchive: () => void;
   onPrintPreview: () => void;
   onSendWhatsApp: () => void;
+  onExportPDF?: () => void;
   onExportPPTX: () => void;
   onOpenCatalog: () => void;
   onOpenManualTest: () => void;
@@ -71,6 +73,7 @@ export const ReportEditor: React.FC<ReportEditorProps> = ({
   onSaveToArchive,
   onPrintPreview,
   onSendWhatsApp,
+  onExportPDF,
   onExportPPTX,
   onOpenCatalog,
   onOpenManualTest,
@@ -78,7 +81,7 @@ export const ReportEditor: React.FC<ReportEditorProps> = ({
   onOpenIllustrationsModal,
   onOpenSmartReport
 }) => {
-  const { packages, applyPackageToReport, reports, setSelectedReportId, syncAllDevicesNow, saveParameterNormalPermanently, openPatientSheet, staffSignatureOptions } = useApp();
+  const { packages, applyPackageToReport, reports, setSelectedReportId, syncAllDevicesNow, saveParameterNormalPermanently, openPatientSheet, staffSignatureOptions, staffMembers } = useApp();
   const [isManualSyncing, setIsManualSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [activeProfileTab, setActiveProfileTab] = useState<string>(report.profiles[0]?.id || '');
@@ -447,7 +450,7 @@ export const ReportEditor: React.FC<ReportEditorProps> = ({
     }
   };
 
-  // Update patient field directly (syncing phlebotomist & visit coordinator with report.staff)
+  // Update patient field directly (syncing phlebotomist, visit coordinator & responsibleDoctor with report.staff)
   const handleUpdatePatient = (updates: Partial<typeof report.patient>) => {
     const staffPatch: Partial<LabStaffSignatures> = {};
     if (updates.phlebotomist !== undefined) {
@@ -457,6 +460,9 @@ export const ReportEditor: React.FC<ReportEditorProps> = ({
     if (updates.visitSpecialist !== undefined) {
       staffPatch.visitCoordinator = updates.visitSpecialist;
       staffPatch.showVisitCoordinator = updates.visitSpecialist.trim() !== '';
+    }
+    if (updates.responsibleDoctor !== undefined && updates.responsibleDoctor.trim()) {
+      staffPatch.pathologist = updates.responsibleDoctor;
     }
     onUpdateReport({
       ...report,
@@ -758,11 +764,13 @@ export const ReportEditor: React.FC<ReportEditorProps> = ({
             className="text-xs font-bold bg-slate-800 text-white border border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-rose-500 max-w-[320px] truncate cursor-pointer"
             title="اختيار مريض مباشرة للانتقال لتقريره وإدخال النتائج دون الحاجة للخروج من الشاشة"
           >
-            {reports.map((r) => (
-              <option key={r.id} value={r.id} className="bg-slate-900 text-white">
-                {r.patient.fullName} — [{r.patient.labNumber || r.patient.barcode || r.reportNumber}] ({r.profiles?.map(p => p.titleAr || p.titleEn).filter(Boolean).join(', ') || 'فحوصات'})
-              </option>
-            ))}
+            {[...reports]
+              .sort((a, b) => (a.patient?.fullName || '').localeCompare(b.patient?.fullName || '', 'ar', { sensitivity: 'base' }))
+              .map((r) => (
+                <option key={r.id} value={r.id} className="bg-slate-900 text-white">
+                  {r.patient.fullName} — [{r.patient.labNumber || r.patient.barcode || r.reportNumber}] ({r.profiles?.map(p => p.titleAr || p.titleEn).filter(Boolean).join(', ') || 'فحوصات'})
+                </option>
+              ))}
           </select>
 
           <span className="text-xs font-mono bg-rose-900/50 text-rose-200 px-2.5 py-1 rounded-md border border-rose-700/50">
@@ -839,13 +847,16 @@ export const ReportEditor: React.FC<ReportEditorProps> = ({
                 ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
                 : report.status === 'verified'
                 ? 'bg-blue-50 text-blue-900 border-blue-300'
+                : report.status === 'medical_review'
+                ? 'bg-orange-50 text-orange-900 border-orange-300'
                 : 'bg-amber-50 text-amber-900 border-amber-300'
             }`}
           >
             <option value="draft">مسودة (Draft)</option>
             <option value="in_progress">قيد الفحص (In Progress)</option>
+            <option value="medical_review">مراجعة طبية من الأطباء (إدخال جزئي)</option>
             <option value="verified">تمت المراجعة والاعتماد (Verified)</option>
-            <option value="released">تم الإصدار النهائي للمريض (Released)</option>
+            <option value="released">تم الإصدار النهائي / النتائج المنتهية</option>
           </select>
 
           {/* Quick Activate & Verify Button */}
@@ -918,12 +929,25 @@ export const ReportEditor: React.FC<ReportEditorProps> = ({
             <span>واتساب</span>
           </button>
 
+          {/* Export PDF & Auto-Move to Finished Results */}
+          {onExportPDF && (
+            <button
+              type="button"
+              onClick={onExportPDF}
+              className="flex items-center gap-1 px-3 py-1.5 bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold rounded-lg transition-all cursor-pointer"
+              title="حفظ التقرير PDF ونقل ملف المريض كاملاً إلى صفحة النتائج المنتهية"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>حفظ PDF</span>
+            </button>
+          )}
+
           {/* Export PPTX */}
           <button
             type="button"
             onClick={onExportPPTX}
-            className="flex items-center gap-1 px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg transition-all"
-            title="تصدير عرض تقديمي بوربوينت"
+            className="flex items-center gap-1 px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg transition-all cursor-pointer"
+            title="تصدير عرض تقديمي بوربوينت ونقل ملف المريض إلى صفحة النتائج المنتهية"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>PowerPoint</span>
@@ -1324,6 +1348,44 @@ export const ReportEditor: React.FC<ReportEditorProps> = ({
                 <datalist id="rt-visit-coordinator-options">
                   {(staffSignatureOptions.visitCoordinators || []).map(v => (
                     <option key={v.id} value={v.name} />
+                  ))}
+                </datalist>
+              </div>
+
+              {/* موظف الاستقبال (Receptionist) */}
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">موظف الاستقبال:</label>
+                <input
+                  type="text"
+                  list="rt-receptionist-options"
+                  placeholder="اسم موظف الاستقبال..."
+                  value={report.patient.receptionistName || ''}
+                  onChange={(e) => handleUpdatePatient({ receptionistName: e.target.value })}
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-300 focus:border-rose-600 focus:outline-none font-bold"
+                />
+                <datalist id="rt-receptionist-options">
+                  {(staffMembers || [])
+                    .filter(s => s.isActive && (s.role === 'receptionist' || s.role === 'admin' || s.role === 'accountant'))
+                    .map(s => (
+                      <option key={s.id} value={s.name} />
+                    ))}
+                </datalist>
+              </div>
+
+              {/* الطبيب المسؤول (Responsible Doctor) */}
+              <div className="space-y-1">
+                <label className="font-bold text-slate-700">الطبيب المسؤول:</label>
+                <input
+                  type="text"
+                  list="rt-responsible-doctor-options"
+                  placeholder="الطبيب المسؤول..."
+                  value={report.patient.responsibleDoctor || report.staff?.pathologist || ''}
+                  onChange={(e) => handleUpdatePatient({ responsibleDoctor: e.target.value })}
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-300 focus:border-rose-600 focus:outline-none font-bold"
+                />
+                <datalist id="rt-responsible-doctor-options">
+                  {(staffSignatureOptions.consultants || []).map(d => (
+                    <option key={d.id} value={d.name} />
                   ))}
                 </datalist>
               </div>

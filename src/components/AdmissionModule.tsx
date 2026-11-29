@@ -24,7 +24,12 @@ import {
   Home,
   UserCheck,
   FileText,
-  ClipboardList
+  ClipboardList,
+  Stethoscope,
+  Building,
+  Percent,
+  Shield,
+  X
 } from 'lucide-react';
 import { Patient, InvoiceTestItem, PaymentMethod, LabReport } from '../types';
 import { LAB_CATALOG } from '../data/labCatalog';
@@ -70,6 +75,10 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
     forceSyncCatalog,
     facilities,
     staffMembers,
+    addStaffMember,
+    deleteStaffMember,
+    addFacility,
+    staffSignatureOptions,
     openPatientSheet
   } = useApp();
 
@@ -120,11 +129,15 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
   // Staff & Branch Lists
   const activeBranches = useMemo(() => (facilities || []).filter(f => f.isActive !== false), [facilities]);
   const homeVisitTeam = useMemo(
-    () => (staffMembers || []).filter(s => s.isActive && (s.role === 'phlebotomist' || s.role === 'chemist')),
+    () => (staffMembers || []).filter(s => s.isActive && (s.role === 'phlebotomist' || s.role === 'chemist' || s.role === 'visit_coordinator')),
     [staffMembers]
   );
   const branchReceptionTeam = useMemo(
     () => (staffMembers || []).filter(s => s.isActive && (s.role === 'receptionist' || s.role === 'admin' || s.role === 'accountant')),
+    [staffMembers]
+  );
+  const doctorsTeam = useMemo(
+    () => (staffMembers || []).filter(s => s.isActive && (s.role === 'pathologist' || s.role === 'verifier')),
     [staffMembers]
   );
 
@@ -139,6 +152,17 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
   const [phlebotomist, setPhlebotomist] = useState<string>(
     homeVisitTeam[0]?.name || 'أ/ يوسف طارق المنشاوي'
   );
+  const [responsibleDoctor, setResponsibleDoctor] = useState<string>(
+    staffSignatureOptions?.consultants?.[0]?.name || doctorsTeam[0]?.name || labInfo?.directorAr || 'أ.د. رامي مختار'
+  );
+
+  // Inline Staff & Branch Quick Add State
+  const [addingRole, setAddingRole] = useState<'receptionist' | 'phlebotomist' | 'pathologist' | 'visit_coordinator' | null>(null);
+  const [newStaffName, setNewStaffName] = useState('');
+  const [newStaffTitle, setNewStaffTitle] = useState('');
+  const [addingBranch, setAddingBranch] = useState(false);
+  const [newBranchName, setNewBranchName] = useState('');
+  const [newBranchAddr, setNewBranchAddr] = useState('');
 
   const selectedBranch = useMemo(
     () => activeBranches.find(b => b.id === selectedBranchId) || activeBranches[0],
@@ -152,9 +176,10 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
   const [showProfilesGrid, setShowProfilesGrid] = useState<boolean>(true);
   const [catalogSyncFeedback, setCatalogSyncFeedback] = useState<string | null>(null);
 
-  // Payment State
+  // Payment & Single Exclusive Benefit State
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [paidAmount, setPaidAmount] = useState<number>(0);
+  const [benefitMode, setBenefitMode] = useState<'none' | 'percentage' | 'fixed_offer' | 'loyalty_points' | 'loyalty_card'>('none');
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [flatDiscount, setFlatDiscount] = useState<number>(0);
   const [redeemPoints, setRedeemPoints] = useState<boolean>(false);
@@ -177,12 +202,43 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
     return packages.find(p => p.id === selectedPackageId) || null;
   }, [selectedPackageId, packages]);
 
-  // Auto apply loyalty discount once per recognized loyalty phone (and no package)
+  // Exclusive Benefit Selector Helper (only 1 discount/benefit allowed per patient)
+  const selectBenefitMode = (mode: 'none' | 'percentage' | 'fixed_offer' | 'loyalty_points' | 'loyalty_card') => {
+    setBenefitMode(mode);
+    if (mode === 'none') {
+      setDiscountPercent(0);
+      setFlatDiscount(0);
+      setRedeemPoints(false);
+    } else if (mode === 'percentage') {
+      setFlatDiscount(0);
+      setRedeemPoints(false);
+    } else if (mode === 'fixed_offer') {
+      setDiscountPercent(0);
+      setRedeemPoints(false);
+    } else if (mode === 'loyalty_points') {
+      setDiscountPercent(0);
+      setFlatDiscount(0);
+      setRedeemPoints(Boolean(loyaltyProfile && (loyaltyProfile.totalPoints || 0) >= 100));
+    } else if (mode === 'loyalty_card') {
+      setFlatDiscount(0);
+      setRedeemPoints(false);
+      if (loyaltyProfile) {
+        const dynamicTier = computeLoyaltyTier(loyaltyProfile.totalPoints || 0, loyaltyConfig);
+        const tierDiscount = loyaltyConfig?.tiers?.[dynamicTier]?.discountRate || 0;
+        setDiscountPercent(tierDiscount);
+      } else {
+        setDiscountPercent(0);
+      }
+    }
+  };
+
+  // Auto apply loyalty card discount once per recognized loyalty phone (only when no other benefit or package is active)
   useEffect(() => {
     const cleanPhone = normalizePhoneKey(phone);
     if (!cleanPhone) {
-      if (autoAppliedPctRef.current > 0 && discountPercent === autoAppliedPctRef.current) {
+      if (autoAppliedPctRef.current > 0 && benefitMode === 'loyalty_card') {
         setDiscountPercent(0);
+        setBenefitMode('none');
       }
       autoLoyaltyAppliedForPhone.current = '';
       autoAppliedPctRef.current = 0;
@@ -194,17 +250,96 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
         const tierConfig = loyaltyConfig?.tiers?.[dynamicTier];
         const tierDiscount = tierConfig?.discountRate || 0;
         autoLoyaltyAppliedForPhone.current = cleanPhone;
-        if (discountPercent === 0 || discountPercent === autoAppliedPctRef.current) {
+        if (benefitMode === 'none' || benefitMode === 'loyalty_card') {
+          setBenefitMode('loyalty_card');
           setDiscountPercent(tierDiscount);
+          setFlatDiscount(0);
+          setRedeemPoints(false);
           autoAppliedPctRef.current = tierDiscount;
         }
-      } else if (autoLoyaltyAppliedForPhone.current && discountPercent === autoAppliedPctRef.current) {
+      } else if (autoLoyaltyAppliedForPhone.current && benefitMode === 'loyalty_card') {
         autoLoyaltyAppliedForPhone.current = cleanPhone;
         setDiscountPercent(0);
+        setBenefitMode('none');
         autoAppliedPctRef.current = 0;
       }
     }
-  }, [phone, loyaltyProfile, loyaltyConfig, discountPercent, selectedPackage]);
+  }, [phone, loyaltyProfile, loyaltyConfig, benefitMode, selectedPackage]);
+
+  // Quick Staff / Branch Add & Delete Handlers
+  const handleQuickAddBranch = () => {
+    if (!newBranchName.trim()) return;
+    const newId = `branch-${Date.now()}`;
+    addFacility({
+      id: newId,
+      nameAr: newBranchName.trim(),
+      nameEn: newBranchName.trim(),
+      branchCode: `RT-BR-0${(facilities?.length || 0) + 1}`,
+      address: newBranchAddr.trim() || labInfo?.mainAddress || 'بهتيم - شبرا الخيمة',
+      city: 'القاهرة',
+      phones: [labInfo?.hotline || '01100874444'],
+      whatsapp: labInfo?.whatsapp || '01100874444',
+      managerName: responsibleDoctor || 'أ.د. رامي مختار',
+      operatingHours: 'يومياً من 8:00 ص إلى 11:00 م',
+      isMainBranch: false,
+      isActive: true,
+      updatedAt: new Date().toISOString()
+    });
+    setSelectedBranchId(newId);
+    setNewBranchName('');
+    setNewBranchAddr('');
+    setAddingBranch(false);
+  };
+
+  const handleQuickAddStaff = () => {
+    if (!addingRole || !newStaffName.trim()) return;
+    const trimmedName = newStaffName.trim();
+    const defaultTitle =
+      addingRole === 'receptionist' ? 'موظف استقبال وتسجيل' :
+      addingRole === 'phlebotomist' ? 'أخصائي سحب عينات' :
+      addingRole === 'visit_coordinator' ? 'مسؤول زيارة منزلية' :
+      'استشاري / طبيب المعمل';
+    addStaffMember({
+      id: `staff-${Date.now()}`,
+      name: trimmedName,
+      role: addingRole,
+      title: newStaffTitle.trim() || defaultTitle,
+      specialty: addingRole === 'pathologist' ? 'Clinical Pathology' : 'Laboratory Team',
+      licenseNumber: `EGY-${Math.floor(10000 + Math.random() * 90000)}`,
+      phone: '',
+      branchId: selectedBranch?.id || 'branch-behteem',
+      signatureLabel: trimmedName,
+      isActive: true
+    });
+    if (addingRole === 'receptionist') setBranchRepresentative(trimmedName);
+    if (addingRole === 'phlebotomist') setPhlebotomist(trimmedName);
+    if (addingRole === 'visit_coordinator') setVisitSpecialist(trimmedName);
+    if (addingRole === 'pathologist') setResponsibleDoctor(trimmedName);
+    setNewStaffName('');
+    setNewStaffTitle('');
+    setAddingRole(null);
+  };
+
+  const handleQuickDeleteStaff = (role: 'receptionist' | 'phlebotomist' | 'pathologist' | 'visit_coordinator', currentName: string) => {
+    const match = (staffMembers || []).find(s => s.name.trim() === currentName.trim());
+    if (!match) return;
+    if (!window.confirm(`هل تريد حذف الموظف "${match.name}" من قائمة طاقم المعمل؟`)) return;
+    deleteStaffMember(match.id);
+    const remaining = (staffMembers || []).filter(s => s.id !== match.id && s.isActive);
+    if (role === 'receptionist') {
+      const next = remaining.find(s => s.role === 'receptionist' || s.role === 'admin' || s.role === 'accountant');
+      setBranchRepresentative(next?.name || '');
+    } else if (role === 'phlebotomist') {
+      const next = remaining.find(s => s.role === 'phlebotomist' || s.role === 'chemist');
+      setPhlebotomist(next?.name || '');
+    } else if (role === 'visit_coordinator') {
+      const next = remaining.find(s => s.role === 'phlebotomist' || s.role === 'visit_coordinator' || s.role === 'chemist');
+      setVisitSpecialist(next?.name || '');
+    } else if (role === 'pathologist') {
+      const next = remaining.find(s => s.role === 'pathologist' || s.role === 'verifier');
+      setResponsibleDoctor(next?.name || labInfo?.directorAr || 'أ.د. رامي مختار');
+    }
+  };
 
   // Available Profiles Catalog
   const availableProfiles = useMemo(
@@ -334,7 +469,8 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
         nameAr: t.nameAr || t.nameEn || t.code || 'تحليل معملي',
         nameEn: t.nameEn || t.nameAr || t.code || 'Lab Test',
         code: t.code || 'TEST',
-        price: Number(t.price) || 0
+        price: Number(t.price) || 0,
+        fastingInstructions: getTestDetails(t.code)?.fastingInstructions
       })),
       packageName: selectedPackage?.titleAr,
       packagePrice: selectedPackage?.packagePrice,
@@ -547,8 +683,10 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
         branchId: selectedBranch?.id,
         branchName: selectedBranch?.nameAr || 'الفرع الرئيسي - بهتيم',
         visitSpecialist: bookingType === 'home_visit' ? visitSpecialist.trim() : undefined,
-        branchRepresentative: bookingType === 'branch' ? branchRepresentative.trim() : undefined,
-        phlebotomist: (bookingType === 'home_visit' ? (phlebotomist.trim() || visitSpecialist.trim()) : phlebotomist.trim()) || undefined,
+        branchRepresentative: branchRepresentative.trim() || undefined,
+        receptionistName: branchRepresentative.trim() || undefined,
+        phlebotomist: (phlebotomist.trim() || (bookingType === 'home_visit' ? visitSpecialist.trim() : '')) || undefined,
+        responsibleDoctor: responsibleDoctor.trim() || undefined,
         homeAddress: bookingType === 'home_visit' ? homeAddress.trim() : undefined,
         visitFee: effectiveVisitFee,
         appointmentDate: appointmentDate || today,
@@ -557,6 +695,7 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
         testsSubtotal,
         totalCost: netTotal,
         discountApplied: totalDiscount,
+        discountMode: selectedPackage ? 'fixed_offer' : benefitMode,
         paidAmount,
         remainingAmount,
         paymentStatus: paidAmount >= netTotal ? 'paid' : (paidAmount > 0 ? 'partial' : 'pending'),
@@ -748,6 +887,7 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
               setPhone('');
               setClinicalHistory('');
               setSelectedPackageId('');
+              setBenefitMode('none');
               setDiscountPercent(0);
               setFlatDiscount(0);
               setRedeemPoints(false);
@@ -1618,75 +1758,282 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
                 </div>
               </div>
 
-              {bookingType === 'branch' ? (
-                <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2.5 text-xs">
-                  <div>
-                    <label className="font-bold text-emerald-950 block mb-1 flex items-center gap-1.5">
-                      <Building2 className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>الفرع المختار للحضور:</span>
+              {/* Branch + Staff + Responsible Doctor (Available for BOTH Branch & Home Visit) */}
+              <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-3 text-xs">
+                {/* Branch Selection + Inline Add Branch */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-emerald-950 flex items-center gap-1.5">
+                      <Building className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>الفرع:</span>
                     </label>
-                    <select
-                      value={selectedBranch?.id || ''}
-                      onChange={(e) => setSelectedBranchId(e.target.value)}
-                      className="w-full bg-white border border-emerald-200 rounded-lg p-2 text-xs font-bold text-slate-800"
+                    <button
+                      type="button"
+                      onClick={() => setAddingBranch(prev => !prev)}
+                      className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 cursor-pointer"
                     >
-                      {activeBranches.map(b => (
-                        <option key={b.id} value={b.id}>{b.nameAr}</option>
-                      ))}
-                    </select>
+                      {addingBranch ? 'إغلاق' : '+ إضافة فرع'}
+                    </button>
                   </div>
-
-                  <div>
-                    <label className="font-bold text-emerald-950 block mb-1 flex items-center gap-1.5">
-                      <UserCheck className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>مندوب استقبال الفرع (المسؤول عن الحضور):</span>
-                    </label>
-                    <div className="grid grid-cols-1 gap-1.5">
-                      <select
-                        value={branchReceptionTeam.some(s => s.name === branchRepresentative) ? branchRepresentative : '__custom__'}
-                        onChange={(e) => {
-                          if (e.target.value !== '__custom__') {
-                            setBranchRepresentative(e.target.value);
-                          }
-                        }}
-                        className="w-full bg-white border border-emerald-200 rounded-lg p-2 text-xs font-bold text-slate-800"
-                      >
-                        {branchReceptionTeam.map(m => (
-                          <option key={m.id} value={m.name}>{m.name} — {m.title}</option>
-                        ))}
-                        <option value="__custom__">إدخال اسم مندوب آخر يدوياً...</option>
-                      </select>
+                  <select
+                    value={selectedBranch?.id || ''}
+                    onChange={(e) => setSelectedBranchId(e.target.value)}
+                    className="w-full bg-white border border-emerald-200 rounded-lg p-2 text-xs font-bold text-slate-800"
+                  >
+                    {activeBranches.map(b => (
+                      <option key={b.id} value={b.id}>{b.nameAr}</option>
+                    ))}
+                  </select>
+                  {addingBranch && (
+                    <div className="mt-2 p-2 bg-white border border-emerald-300 rounded-lg space-y-1.5">
                       <input
                         type="text"
-                        value={branchRepresentative}
-                        onChange={(e) => setBranchRepresentative(e.target.value)}
-                        placeholder="اسم مندوب استقبال الفرع"
-                        className="w-full bg-white border border-emerald-200 rounded-lg p-1.5 text-xs font-semibold text-slate-800"
+                        value={newBranchName}
+                        onChange={(e) => setNewBranchName(e.target.value)}
+                        placeholder="اسم الفرع الجديد..."
+                        className="w-full p-1.5 border border-slate-200 rounded text-xs font-bold"
                       />
+                      <input
+                        type="text"
+                        value={newBranchAddr}
+                        onChange={(e) => setNewBranchAddr(e.target.value)}
+                        placeholder="عنوان الفرع..."
+                        className="w-full p-1.5 border border-slate-200 rounded text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleQuickAddBranch}
+                        className="w-full py-1.5 rounded bg-emerald-700 text-white font-bold text-[11px] cursor-pointer"
+                      >
+                        حفظ الفرع واختياره
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Receptionist */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-emerald-950 flex items-center gap-1.5">
+                      <UserCheck className="w-3.5 h-3.5 text-emerald-700" />
+                      <span>موظف الاستقبال:</span>
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setAddingRole(addingRole === 'receptionist' ? null : 'receptionist')}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                      >
+                        + إضافة
+                      </button>
+                      {branchReceptionTeam.some(s => s.name === branchRepresentative) && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickDeleteStaff('receptionist', branchRepresentative)}
+                          title="حذف الموظف المحدد"
+                          className="p-1 rounded bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
                   </div>
-
-                  <div>
-                    <label className="font-bold text-emerald-950 block mb-1 flex items-center gap-1.5">
-                      <UserCheck className="w-3.5 h-3.5 text-teal-700" />
-                      <span>القائم بالسحب (يظهر بالتقرير):</span>
-                    </label>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    <select
+                      value={branchReceptionTeam.some(s => s.name === branchRepresentative) ? branchRepresentative : '__custom__'}
+                      onChange={(e) => {
+                        if (e.target.value !== '__custom__') {
+                          setBranchRepresentative(e.target.value);
+                        }
+                      }}
+                      className="w-full bg-white border border-emerald-200 rounded-lg p-2 text-xs font-bold text-slate-800"
+                    >
+                      {branchReceptionTeam.map(m => (
+                        <option key={m.id} value={m.name}>{m.name} — {m.title}</option>
+                      ))}
+                      <option value="__custom__">إدخال اسم موظف استقبال يدوياً...</option>
+                    </select>
                     <input
                       type="text"
-                      value={phlebotomist}
-                      onChange={(e) => setPhlebotomist(e.target.value)}
-                      placeholder="مثال: أ/ يوسف طارق المنشاوي"
+                      value={branchRepresentative}
+                      onChange={(e) => setBranchRepresentative(e.target.value)}
+                      placeholder="اسم موظف الاستقبال"
                       className="w-full bg-white border border-emerald-200 rounded-lg p-1.5 text-xs font-semibold text-slate-800"
                     />
                   </div>
                 </div>
-              ) : (
+
+                {/* Phlebotomist */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-emerald-950 flex items-center gap-1.5">
+                      <UserCheck className="w-3.5 h-3.5 text-teal-700" />
+                      <span>مسؤول السحب:</span>
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setAddingRole(addingRole === 'phlebotomist' ? null : 'phlebotomist')}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-teal-300 text-teal-800 hover:bg-teal-50 cursor-pointer"
+                      >
+                        + إضافة
+                      </button>
+                      {homeVisitTeam.some(s => s.name === phlebotomist) && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickDeleteStaff('phlebotomist', phlebotomist)}
+                          title="حذف مسؤول السحب المحدد"
+                          className="p-1 rounded bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    <select
+                      value={homeVisitTeam.some(s => s.name === phlebotomist) ? phlebotomist : '__custom__'}
+                      onChange={(e) => {
+                        if (e.target.value !== '__custom__') {
+                          setPhlebotomist(e.target.value);
+                        }
+                      }}
+                      className="w-full bg-white border border-emerald-200 rounded-lg p-2 text-xs font-bold text-slate-800"
+                    >
+                      {homeVisitTeam.map(m => (
+                        <option key={m.id} value={m.name}>{m.name} — {m.title}</option>
+                      ))}
+                      <option value="__custom__">إدخال اسم مسؤول السحب يدوياً...</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={phlebotomist}
+                      onChange={(e) => setPhlebotomist(e.target.value)}
+                      placeholder="اسم مسؤول السحب"
+                      className="w-full bg-white border border-emerald-200 rounded-lg p-1.5 text-xs font-semibold text-slate-800"
+                    />
+                  </div>
+                </div>
+
+                {/* Responsible Doctor */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-rose-950 flex items-center gap-1.5">
+                      <Stethoscope className="w-3.5 h-3.5 text-rose-700" />
+                      <span>الطبيب المسؤول:</span>
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setAddingRole(addingRole === 'pathologist' ? null : 'pathologist')}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-rose-300 text-rose-800 hover:bg-rose-50 cursor-pointer"
+                      >
+                        + إضافة طبيب
+                      </button>
+                      {doctorsTeam.some(s => s.name === responsibleDoctor) && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickDeleteStaff('pathologist', responsibleDoctor)}
+                          title="حذف الطبيب المحدد"
+                          className="p-1 rounded bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    <select
+                      value={doctorsTeam.some(s => s.name === responsibleDoctor) ? responsibleDoctor : '__custom__'}
+                      onChange={(e) => {
+                        if (e.target.value !== '__custom__') {
+                          setResponsibleDoctor(e.target.value);
+                        }
+                      }}
+                      className="w-full bg-white border border-rose-200 rounded-lg p-2 text-xs font-bold text-slate-800"
+                    >
+                      {doctorsTeam.map(m => (
+                        <option key={m.id} value={m.name}>{m.name} — {m.title}</option>
+                      ))}
+                      {(staffSignatureOptions?.consultants || []).filter(p => !doctorsTeam.some(d => d.name === p.name)).map(p => (
+                        <option key={p.id} value={p.name}>{p.name} — {p.title}</option>
+                      ))}
+                      <option value="__custom__">إدخال اسم الطبيب المسؤول يدوياً...</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={responsibleDoctor}
+                      onChange={(e) => setResponsibleDoctor(e.target.value)}
+                      placeholder="مثال: أ.د. رامي مختار"
+                      className="w-full bg-white border border-rose-200 rounded-lg p-1.5 text-xs font-semibold text-slate-800"
+                    />
+                  </div>
+                </div>
+
+                {/* Inline Add Staff Drawer */}
+                {addingRole && (
+                  <div className="p-2.5 bg-white border border-slate-300 rounded-xl space-y-2 shadow-xs">
+                    <div className="flex items-center justify-between font-black text-slate-800 text-[11px]">
+                      <span>
+                        إضافة {addingRole === 'receptionist' ? 'موظف استقبال' : addingRole === 'phlebotomist' ? 'مسؤول سحب' : addingRole === 'visit_coordinator' ? 'مسؤول زيارة' : 'طبيب مسؤول'} جديد
+                      </span>
+                      <button type="button" onClick={() => setAddingRole(null)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      value={newStaffName}
+                      onChange={(e) => setNewStaffName(e.target.value)}
+                      placeholder="الاسم الكامل للموظف..."
+                      className="w-full p-1.5 border border-slate-200 rounded text-xs font-bold"
+                    />
+                    <input
+                      type="text"
+                      value={newStaffTitle}
+                      onChange={(e) => setNewStaffTitle(e.target.value)}
+                      placeholder="المسمى الوظيفي (اختياري)..."
+                      className="w-full p-1.5 border border-slate-200 rounded text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleQuickAddStaff}
+                      className="w-full py-1.5 rounded bg-slate-900 text-white font-bold text-[11px] cursor-pointer"
+                    >
+                      حفظ وتعيين فوراً
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {bookingType === 'home_visit' && (
                 <div className="p-3 bg-rose-50/70 border border-rose-200 rounded-xl space-y-2 text-xs">
                   <div>
-                    <label className="font-bold text-rose-950 block mb-1 flex items-center gap-1.5">
-                      <UserCheck className="w-3.5 h-3.5 text-rose-700" />
-                      <span>مندوب الزيارة المنزلية (أخصائي السحب):</span>
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="font-bold text-rose-950 flex items-center gap-1.5">
+                        <UserCheck className="w-3.5 h-3.5 text-rose-700" />
+                        <span>المسؤول عن الزيارة المنزلية:</span>
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setAddingRole(addingRole === 'visit_coordinator' ? null : 'visit_coordinator')}
+                          className="text-[10px] font-bold px-2 py-0.5 rounded bg-white border border-rose-300 text-rose-800 hover:bg-rose-100 cursor-pointer"
+                        >
+                          + إضافة
+                        </button>
+                        {homeVisitTeam.some(s => s.name === visitSpecialist) && (
+                          <button
+                            type="button"
+                            onClick={() => handleQuickDeleteStaff('visit_coordinator', visitSpecialist)}
+                            title="حذف المسؤول المحدد"
+                            className="p-1 rounded bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                     <div className="grid grid-cols-1 gap-1.5">
                       <select
                         value={homeVisitTeam.some(s => s.name === visitSpecialist) ? visitSpecialist : '__custom__'}
@@ -1700,13 +2047,13 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
                         {homeVisitTeam.map(m => (
                           <option key={m.id} value={m.name}>{m.name} — {m.title}</option>
                         ))}
-                        <option value="__custom__">إدخال اسم مندوب آخر يدوياً...</option>
+                        <option value="__custom__">إدخال اسم مسؤول الزيارة يدوياً...</option>
                       </select>
                       <input
                         type="text"
                         value={visitSpecialist}
                         onChange={(e) => setVisitSpecialist(e.target.value)}
-                        placeholder="اسم مندوب الزيارة المنزلية"
+                        placeholder="اسم المسؤول عن الزيارة المنزلية"
                         className="w-full bg-white border border-rose-200 rounded-lg p-1.5 text-xs font-semibold text-slate-800"
                       />
                     </div>
@@ -1732,7 +2079,7 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
               )}
             </div>
 
-            {/* Loyalty Card & Discounts Section */}
+            {/* Loyalty Card & Discounts Section (Strict Single Benefit Mode) */}
             <div className="p-4 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-300 rounded-2xl space-y-3">
               {(() => {
                 const activeTier = loyaltyProfile ? computeLoyaltyTier(loyaltyProfile.totalPoints || 0, loyaltyConfig) : 'Silver';
@@ -1745,17 +2092,24 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
                   netAmount: netTotal
                 }, loyaltyConfig);
                 const estEarned = pointsForAmount(estTestsPaid, loyaltyConfig);
+                const tierDiscRate = loyaltyConfig?.tiers?.[activeTier]?.discountRate || 0;
                 return (
                   <>
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-xs text-amber-950 flex items-center gap-1.5">
                         <Gift className="w-4 h-4 text-amber-700" />
-                        <span>الخصومات وكارت الولاء (RT Club)</span>
+                        <span>نظام الخصومات والمزايا (متاح خيار واحد فقط للمريض)</span>
                       </span>
                       <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border font-mono ${loyaltyProfile ? tierPalette.badgeBgClass : 'bg-amber-200 text-amber-900 border-amber-300'}`}>
-                        {loyaltyProfile ? `${tierPalette.shortLabel} • خصم %${loyaltyConfig?.tiers?.[activeTier]?.discountRate || 0}` : 'كارت تلقائي جديد'}
+                        {loyaltyProfile ? `${tierPalette.shortLabel} • %${tierDiscRate}` : 'كارت تلقائي جديد'}
                       </span>
                     </div>
+
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-900 bg-amber-100/80 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                      <Shield className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                      <span>متاح للمريض اختيار ميزة واحدة فقط: (خصم % أو عرض ثابت أو نقاط ولاء أو كارت خصم).</span>
+                    </div>
+
                     {loyaltyProfile && cashVal && (
                       <div className="text-[11px] bg-white/80 border border-amber-200 rounded-lg px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1">
                         <span className="font-bold text-slate-700">
@@ -1764,6 +2118,126 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
                         <span className="text-[10px] text-slate-500 font-mono">{loyaltyProfile.cardNumber || loyaltyProfile.barcode}</span>
                       </div>
                     )}
+
+                    {/* Exclusive 5-way Benefit Mode Picker */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] font-bold">
+                      <button
+                        type="button"
+                        onClick={() => selectBenefitMode('none')}
+                        className={`py-2 px-2 rounded-xl border transition-all cursor-pointer ${
+                          benefitMode === 'none'
+                            ? 'bg-slate-800 text-white border-slate-800 shadow-xs'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        بدون خصم إضافي
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!selectedPackage}
+                        onClick={() => selectBenefitMode('percentage')}
+                        className={`py-2 px-2 rounded-xl border transition-all cursor-pointer flex items-center justify-center gap-1 disabled:opacity-40 ${
+                          benefitMode === 'percentage'
+                            ? 'bg-rose-900 text-white border-rose-900 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-rose-50'
+                        }`}
+                      >
+                        <Percent className="w-3 h-3" />
+                        <span>الخصم %</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!selectedPackage}
+                        onClick={() => selectBenefitMode('fixed_offer')}
+                        className={`py-2 px-2 rounded-xl border transition-all cursor-pointer disabled:opacity-40 ${
+                          benefitMode === 'fixed_offer'
+                            ? 'bg-rose-900 text-white border-rose-900 shadow-xs'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-rose-50'
+                        }`}
+                      >
+                        عرض ثابت (ج.م)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!selectedPackage || !loyaltyProfile || (loyaltyProfile.totalPoints || 0) < 100}
+                        onClick={() => selectBenefitMode('loyalty_points')}
+                        className={`py-2 px-2 rounded-xl border transition-all cursor-pointer disabled:opacity-40 ${
+                          benefitMode === 'loyalty_points'
+                            ? 'bg-amber-700 text-white border-amber-700 shadow-xs'
+                            : 'bg-white text-amber-900 border-amber-200 hover:bg-amber-50'
+                        }`}
+                      >
+                        نقاط الولاء
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!!selectedPackage || !loyaltyProfile}
+                        onClick={() => selectBenefitMode('loyalty_card')}
+                        className={`py-2 px-2 rounded-xl border transition-all cursor-pointer sm:col-span-2 disabled:opacity-40 ${
+                          benefitMode === 'loyalty_card'
+                            ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
+                            : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50'
+                        }`}
+                      >
+                        كارت خصم ({loyaltyProfile ? `${activeTier} %${tierDiscRate}` : 'غير مسجل'})
+                      </button>
+                    </div>
+
+                    {/* Active Mode Input */}
+                    {benefitMode === 'percentage' && !selectedPackage && (
+                      <div className="p-2.5 bg-white border border-rose-200 rounded-xl flex items-center justify-between gap-2 text-xs">
+                        <label className="font-bold text-slate-700">نسبة الخصم المئوية (%):</label>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={discountPercent || ''}
+                            placeholder="0"
+                            onChange={(e) => setDiscountPercent(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+                            className="w-24 font-mono font-bold bg-slate-50 border border-slate-300 rounded-lg p-1.5 text-center text-xs"
+                          />
+                          <span className="font-bold text-slate-700">%</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {benefitMode === 'fixed_offer' && !selectedPackage && (
+                      <div className="p-2.5 bg-white border border-rose-200 rounded-xl flex items-center justify-between gap-2 text-xs">
+                        <label className="font-bold text-slate-700">قيمة العرض الثابت (خصم ج.م):</label>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min={0}
+                            value={flatDiscount || ''}
+                            placeholder="0"
+                            onChange={(e) => setFlatDiscount(Math.max(0, Number(e.target.value) || 0))}
+                            className="w-24 font-mono font-bold bg-slate-50 border border-slate-300 rounded-lg p-1.5 text-center text-xs"
+                          />
+                          <span className="font-bold text-slate-700 text-[10px]">ج.م</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {benefitMode === 'loyalty_points' && loyaltyProfile && (
+                      <div className="p-2.5 bg-white border border-amber-300 rounded-xl flex items-center justify-between text-xs">
+                        <div>
+                          <span className="font-bold text-amber-950 block">استبدال نقاط الولاء المتاحة:</span>
+                          <span className="text-[10px] text-slate-500">
+                            سيتم خصم {Math.floor(loyaltyProfile.totalPoints / 100) * loyaltyConfig.egpPer100Points} ج.م مقابل النقاط
+                          </span>
+                        </div>
+                        <span className="font-mono font-black text-emerald-700 bg-emerald-50 px-2 py-1 rounded">مفعل ✓</span>
+                      </div>
+                    )}
+
+                    {benefitMode === 'loyalty_card' && loyaltyProfile && (
+                      <div className="p-2.5 bg-white border border-emerald-300 rounded-xl flex items-center justify-between text-xs">
+                        <span className="font-bold text-emerald-950">تطبيق خصم كارت العضوية ({activeTier})</span>
+                        <span className="font-mono font-black text-emerald-700">%{discountPercent}</span>
+                      </div>
+                    )}
+
                     {estEarned > 0 && (
                       <div className="text-[10px] text-emerald-800 font-bold bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1">
                         + سيكتسب المريض تلقائياً {estEarned} نقطة (= {pointsCashValue(estEarned, loyaltyConfig).exactEGP} ج.م) من هذا الحجز
@@ -1772,57 +2246,6 @@ export const AdmissionModule: React.FC<AdmissionModuleProps> = ({ onSuccess, isM
                   </>
                 );
               })()}
-
-              <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <div>
-                  <label className="text-slate-600 block mb-1 font-bold">نسبة الخصم (%):</label>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      disabled={!!selectedPackage}
-                      value={discountPercent}
-                      onChange={(e) => setDiscountPercent(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
-                      className="w-full font-mono font-bold bg-white border border-slate-200 rounded-lg p-1.5 text-center text-xs disabled:opacity-50"
-                    />
-                    <span className="font-bold text-slate-700">%</span>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-slate-600 block mb-1 font-bold">خصم نقدي إضافي (ج.م):</label>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min={0}
-                      disabled={!!selectedPackage}
-                      value={flatDiscount || ''}
-                      placeholder="0"
-                      onChange={(e) => setFlatDiscount(Math.max(0, Number(e.target.value) || 0))}
-                      className="w-full font-mono font-bold bg-white border border-slate-200 rounded-lg p-1.5 text-center text-xs disabled:opacity-50"
-                    />
-                    <span className="font-bold text-slate-700 text-[10px]">ج.م</span>
-                  </div>
-                </div>
-              </div>
-
-              {loyaltyProfile && loyaltyProfile.totalPoints >= 100 && (
-                <div className="flex items-center justify-between text-xs pt-1 border-t border-amber-200">
-                  <div className="space-y-0.5">
-                    <span className="text-slate-700 font-bold block">استبدال رصيد النقاط:</span>
-                    <span className="text-[10px] text-slate-500 block">
-                      لديه {loyaltyProfile.totalPoints} نقطة = خصم نقدي قابل للاستبدال {Math.floor(loyaltyProfile.totalPoints / 100) * loyaltyConfig.egpPer100Points} ج.م
-                    </span>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={redeemPoints}
-                    onChange={(e) => setRedeemPoints(e.target.checked)}
-                    className="w-4 h-4 text-rose-600 rounded cursor-pointer"
-                  />
-                </div>
-              )}
             </div>
 
             {/* Financial Summary */}

@@ -21,6 +21,8 @@ export function openWhatsAppChat(phone: string, text: string): void {
   window.open(url, '_blank');
 }
 
+import { buildTestPrecautions, formatTestAbbreviation } from './whatsapp';
+
 export function generateBookingWhatsAppMessage(params: {
   patientName: string;
   bookingNumber: string;
@@ -45,12 +47,15 @@ export function generateBookingWhatsAppMessage(params: {
   paymentMethod: string;
 }): string {
   const testsList = params.tests
-    .map(t => `• ${(t.code && t.code.toUpperCase() !== 'TEST' ? t.code.toUpperCase() : (t.nameEn || t.nameAr)).trim()}`)
+    .map(t => `• ${formatTestAbbreviation(t)}`)
     .join('\n');
 
-  const visitFee = params.isHomeVisit ? Math.max(0, Number(params.visitFee) || 0) : 0;
-  const totalBeforeDiscount = Math.round((params.testsSubtotal ?? params.subtotal ?? 0) + visitFee);
-  const netAfterDiscount = Math.max(0, Math.round(params.netAmount));
+  const visitFee = params.isHomeVisit ? Math.max(0, Math.round(Number(params.visitFee) || 0)) : 0;
+  const rawTestsSubtotal = Math.max(0, Math.round(Number(params.testsSubtotal ?? params.subtotal ?? 0)));
+  const discount = Math.max(0, Math.round(Number(params.discountAmount) || 0));
+  const finalTotal = Math.max(0, Math.round(params.netAmount));
+  const testsAfterDiscount = Math.max(0, finalTotal - visitFee);
+  const precautions = buildTestPrecautions(params.tests, 0, params.isHomeVisit);
 
   const intro = params.isHomeVisit
     ? 'تم تأكيد حجز موعد *الزيارة المنزلية لسحب العينات الطبية* بنجاح ✅'
@@ -75,12 +80,14 @@ ${loc}
 🧪 *التحاليل المطلوبة (الاختصارات):*
 ${testsList}
 
-💰 *البيان المالي:*
-• *المبلغ الكلي:* *${totalBeforeDiscount} ج.م*
-• *المبلغ بعد الخصم:* *${netAfterDiscount} ج.م*
+💰 *البيان المالي:*${rawTestsSubtotal > testsAfterDiscount ? `\n• *إجمالي التحاليل قبل الخصم:* *${rawTestsSubtotal} ج.م*` : ''}${discount > 0 ? `\n• *الخصم المطبق:* *-${discount} ج.م*` : ''}
+• *التحاليل بعد الخصم:* *${testsAfterDiscount} ج.م*
+• *رسوم الزيارة:* *${params.isHomeVisit ? (visitFee > 0 ? `${visitFee} ج.م` : 'مجانية (0 ج.م)') : '0 ج.م (حضور بالفرع)'}*
+• *الإجمالي النهائي:* *${finalTotal} ج.م*
 
-⚠️ *تعليمات هامة:* يرجى الصيام في حال طلبت التحاليل ذلك (يسمح بشرب الماء فقط).
-⚠️ *تنبيه الحضور:* عدم الحضور فى الموعد المحدد دون تأجيل مسبق سيتم إلغاء الحجز بعد ٢٤ ساعه من تاريخه.
+⚠️ *الشروط والاحتياطات الخاصة بتحاليلك:*
+${precautions.map(p => `• ${p}`).join('\n')}
+• *تنبيه الحضور:* عدم الحضور فى الموعد المحدد دون تأجيل مسبق سيتم إلغاء الحجز بعد ٢٤ ساعه من تاريخه.
 📞 *أرقام التواصل أو تعديل الموعد:* ${params.branchPhone || '01100874444 / 01013242777'} | *واتساب:* 01100046841
 
 نسعد دائماً بخدمتكم وتمنياتنا لكم بالصحة والعافية! ❤️`;

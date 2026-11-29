@@ -14,7 +14,9 @@ import {
   Layers,
   Calendar,
   Building,
-  AlertCircle
+  AlertCircle,
+  Printer,
+  FileText
 } from 'lucide-react';
 
 export const ExpenseAndProfitModule: React.FC = () => {
@@ -27,10 +29,15 @@ export const ExpenseAndProfitModule: React.FC = () => {
     updateProfitConfig,
     currentUser,
     financialMetrics,
+    incomeRecords,
     language
   } = useApp();
 
-  const [activeSubTab, setActiveSubTab] = useState<'expenses' | 'profit_split'>('expenses');
+  const [activeSubTab, setActiveSubTab] = useState<'expenses' | 'daily_breakdown' | 'monthly_statement' | 'profit_split'>('expenses');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editExpense, setEditExpense] = useState<ExpenseRecord | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -94,6 +101,56 @@ export const ExpenseAndProfitModule: React.FC = () => {
 
     return map;
   }, [expenses]);
+
+  // Daily Grouped Expenses Interpretation
+  const dailyExpenseGroups = useMemo(() => {
+    const map = new Map<string, ExpenseRecord[]>();
+    filteredExpenses.forEach(exp => {
+      const dayKey = exp.date || 'غير محدد';
+      if (!map.has(dayKey)) map.set(dayKey, []);
+      map.get(dayKey)!.push(exp);
+    });
+    return Array.from(map.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([day, list]) => {
+        const total = list.reduce((s, e) => s + e.amount, 0);
+        const cashSum = list.filter(e => e.paymentMethod === 'cash').reduce((s, e) => s + e.amount, 0);
+        const otherSum = total - cashSum;
+        return { day, list, total, cashSum, otherSum };
+      });
+  }, [filteredExpenses]);
+
+  // Monthly Detailed Statement
+  const monthlyReport = useMemo(() => {
+    const monthExpenses = expenses
+      .filter(e => (e.date || '').startsWith(selectedMonth))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const totalMonthExpenses = monthExpenses.reduce((s, e) => s + e.amount, 0);
+    const monthRevenue = incomeRecords
+      .filter(i => (i.createdAt || '').startsWith(selectedMonth))
+      .reduce((s, i) => s + i.paidAmount, 0);
+    const byCategory = Object.entries(
+      monthExpenses.reduce<Record<string, number>>((acc, e) => {
+        acc[e.category] = (acc[e.category] || 0) + e.amount;
+        return acc;
+      }, {})
+    ).sort((a, b) => b[1] - a[1]);
+    const byDepartment = Object.entries(
+      monthExpenses.reduce<Record<string, number>>((acc, e) => {
+        const dept = e.department || 'إدارة عامة';
+        acc[dept] = (acc[dept] || 0) + e.amount;
+        return acc;
+      }, {})
+    ).sort((a, b) => b[1] - a[1]);
+    return {
+      monthExpenses,
+      totalMonthExpenses,
+      monthRevenue,
+      monthNet: monthRevenue - totalMonthExpenses,
+      byCategory,
+      byDepartment
+    };
+  }, [expenses, incomeRecords, selectedMonth]);
 
     const handleOpenEditExpense = (exp: ExpenseRecord) => {
     setEditExpense(exp);
@@ -196,23 +253,45 @@ export const ExpenseAndProfitModule: React.FC = () => {
           </div>
 
           {/* Subtabs switch */}
-          <div className="flex items-center gap-2">
-            <div className="flex bg-slate-100 p-1 rounded-lg text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap bg-slate-100 p-1 rounded-lg text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setActiveSubTab('expenses')}
-                className={`px-3 py-1.5 rounded-md transition-colors ${
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
                   activeSubTab === 'expenses'
                     ? 'bg-white text-slate-900 shadow-sm font-bold'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {language === 'ar' ? 'سجل المصروفات التشغيلية' : 'Operating Expenses'}
+                {language === 'ar' ? 'سجل المصروفات' : 'Operating Expenses'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('daily_breakdown')}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+                  activeSubTab === 'daily_breakdown'
+                    ? 'bg-white text-slate-900 shadow-sm font-bold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                التفسير اليومي للمتطلبات
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubTab('monthly_statement')}
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
+                  activeSubTab === 'monthly_statement'
+                    ? 'bg-white text-slate-900 shadow-sm font-bold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                بيان نهاية الشهر المفصل
               </button>
               <button
                 type="button"
                 onClick={() => setActiveSubTab('profit_split')}
-                className={`px-3 py-1.5 rounded-md transition-colors ${
+                className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
                   activeSubTab === 'profit_split'
                     ? 'bg-white text-rose-950 shadow-sm font-bold'
                     : 'text-slate-600 hover:text-slate-900'
@@ -222,10 +301,10 @@ export const ExpenseAndProfitModule: React.FC = () => {
               </button>
             </div>
 
-            {activeSubTab === 'expenses' && (
+            {(activeSubTab === 'expenses' || activeSubTab === 'daily_breakdown') && (
               <button
                 onClick={() => setIsAddModalOpen(true)}
-                className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors shadow-sm"
+                className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors shadow-sm cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{language === 'ar' ? 'إضافة سند صرف جديد' : 'New Expense'}</span>
@@ -384,6 +463,196 @@ export const ExpenseAndProfitModule: React.FC = () => {
             </div>
           </div>
 
+        </div>
+      )}
+
+      {/* VIEW: DAILY EXPENSE & REQUIREMENTS INTERPRETATION */}
+      {activeSubTab === 'daily_breakdown' && (
+        <div className="space-y-4">
+          {dailyExpenseGroups.length === 0 ? (
+            <div className="bg-white rounded-xl p-10 text-center text-slate-400 text-xs border border-slate-200">
+              لا توجد مصروفات أو متطلبات مسجلة للعرض اليومي
+            </div>
+          ) : (
+            dailyExpenseGroups.map(group => (
+              <div key={group.day} className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="bg-slate-900 text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-rose-400" />
+                    <span className="font-mono font-black text-sm">{group.day}</span>
+                    <span className="bg-white/10 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+                      {group.list.length} متطلب / مصروف
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
+                    <span>نقدي: <strong className="text-amber-300">{group.cashSum.toLocaleString()} ج.م</strong></span>
+                    <span>بنكي/بطاقة: <strong className="text-sky-300">{group.otherSum.toLocaleString()} ج.م</strong></span>
+                    <span>إجمالي اليوم: <strong className="text-rose-300 font-black">{group.total.toLocaleString()} ج.م</strong></span>
+                  </div>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {group.list.map(exp => (
+                    <div key={exp.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs hover:bg-slate-50">
+                      <div className="space-y-1 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[11px] bg-slate-100 px-2 py-0.5 rounded font-bold text-slate-700">{exp.expenseNumber}</span>
+                          <span className="font-black text-slate-900 text-sm">{exp.title}</span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200">
+                            {categoryNames[exp.category]}
+                          </span>
+                        </div>
+                        <div className="text-slate-600 flex flex-wrap gap-3">
+                          <span>القسم: <strong>{exp.department}</strong></span>
+                          <span>·</span>
+                          <span>الجهة المستفيدة: <strong>{exp.paidTo}</strong></span>
+                          <span>·</span>
+                          <span>الدفع: <strong>{exp.paymentMethod === 'cash' ? 'خزينة نقدي' : exp.paymentMethod === 'bank_transfer' ? 'تحويل بنكي' : 'فيزا'}</strong></span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 bg-slate-50 p-2 rounded-lg border border-slate-100">
+                          <strong>تفسير وتفاصيل المتطلب:</strong> {exp.notes || `صرف معتمد بواسطة ${exp.approvedBy} لصالح ${exp.department}`}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="font-mono font-black text-rose-700 text-base">{exp.amount.toLocaleString()} ج.م</span>
+                        <button type="button" onClick={() => handleOpenEditExpense(exp)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded cursor-pointer" title="تعديل">
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button type="button" onClick={() => { if (confirm(`حذف ${exp.title}؟`)) deleteExpense(exp.id); }} className="p-1.5 text-rose-500 hover:bg-rose-50 rounded cursor-pointer" title="حذف">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* VIEW: DETAILED END-OF-MONTH EXPENSE STATEMENT */}
+      {activeSubTab === 'monthly_statement' && (
+        <div className="space-y-6">
+          <div className="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-rose-800" />
+                  <span>بيان نهاية الشهر المفصل للمتطلبات والمصروفات ({selectedMonth})</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  كشف حساب تفصيلي شامل لكل المصروفات والمتطلبات المسجلة خلال الشهر موزعة بالتاريخ والتصنيف والأقسام
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="month"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="text-xs font-mono font-bold px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50"
+                />
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>طباعة البيان الشهري</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200">
+                <span className="text-rose-800 font-bold block">إجمالي مصروفات الشهر</span>
+                <strong className="text-lg font-black font-mono text-rose-900">{monthlyReport.totalMonthExpenses.toLocaleString()} ج.م</strong>
+              </div>
+              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                <span className="text-emerald-800 font-bold block">إيرادات الشهر المحصلة</span>
+                <strong className="text-lg font-black font-mono text-emerald-900">{monthlyReport.monthRevenue.toLocaleString()} ج.م</strong>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-slate-600 font-bold block">الصافي الشهري</span>
+                <strong className={`text-lg font-black font-mono ${monthlyReport.monthNet >= 0 ? 'text-blue-900' : 'text-red-700'}`}>
+                  {monthlyReport.monthNet.toLocaleString()} ج.م
+                </strong>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-slate-600 font-bold block">عدد المتطلبات والبنود</span>
+                <strong className="text-lg font-black font-mono text-slate-900">{monthlyReport.monthExpenses.length} بند</strong>
+              </div>
+            </div>
+
+            {/* Category & Department Breakdown */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                <div className="font-black text-slate-800 border-b border-slate-200 pb-1.5">توزيع المصروفات حسب التصنيف</div>
+                {monthlyReport.byCategory.length === 0 ? (
+                  <div className="text-slate-400">لا توجد بيانات</div>
+                ) : (
+                  monthlyReport.byCategory.map(([cat, sum]) => (
+                    <div key={cat} className="flex justify-between items-center">
+                      <span className="text-slate-700 font-semibold">{categoryNames[cat as ExpenseCategory] || cat}</span>
+                      <span className="font-mono font-bold text-rose-800">{sum.toLocaleString()} ج.م</span>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                <div className="font-black text-slate-800 border-b border-slate-200 pb-1.5">توزيع المصروفات حسب القسم المستفيد</div>
+                {monthlyReport.byDepartment.length === 0 ? (
+                  <div className="text-slate-400">لا توجد بيانات</div>
+                ) : (
+                  monthlyReport.byDepartment.map(([dept, sum]) => (
+                    <div key={dept} className="flex justify-between items-center">
+                      <span className="text-slate-700 font-semibold">{dept}</span>
+                      <span className="font-mono font-bold text-slate-900">{sum.toLocaleString()} ج.م</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Complete Itemized Monthly Ledger */}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="px-5 py-3 bg-slate-900 text-white text-xs font-bold flex items-center justify-between">
+              <span>الجدول التفصيلي الكامل لجميع متطلبات ومصروفات شهر {selectedMonth}</span>
+              <span className="font-mono">{monthlyReport.monthExpenses.length} حركة</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-right">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
+                  <tr>
+                    <th className="py-3 px-3">التاريخ</th>
+                    <th className="py-3 px-3">رقم الإذن</th>
+                    <th className="py-3 px-3">بيان المتطلب / المصروف</th>
+                    <th className="py-3 px-3">التصنيف والقسم</th>
+                    <th className="py-3 px-3">المستفيد</th>
+                    <th className="py-3 px-3">التفسير والتفاصيل</th>
+                    <th className="py-3 px-3">المبلغ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {monthlyReport.monthExpenses.length === 0 ? (
+                    <tr><td colSpan={7} className="py-8 text-center text-slate-400">لا توجد مصروفات مسجلة في هذا الشهر</td></tr>
+                  ) : (
+                    monthlyReport.monthExpenses.map(exp => (
+                      <tr key={exp.id} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3 font-mono text-slate-700">{exp.date}</td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-slate-900">{exp.expenseNumber}</td>
+                        <td className="py-2.5 px-3 font-bold text-slate-900">{exp.title}</td>
+                        <td className="py-2.5 px-3 text-slate-600">{categoryNames[exp.category]} · {exp.department}</td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-800">{exp.paidTo}</td>
+                        <td className="py-2.5 px-3 text-slate-600">{exp.notes || `معتمد بواسطة ${exp.approvedBy}`}</td>
+                        <td className="py-2.5 px-3 font-mono font-black text-rose-700">{exp.amount.toLocaleString()} ج.م</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       )}
 

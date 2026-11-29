@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { StaffMember, LabFacility, LabStaffSignatures, StaffRole, StaffDepartment, LabInfo } from '../types/lab';
+import React, { useState, useEffect } from 'react';
+import { StaffMember, LabFacility, LabStaffSignatures, StaffRole, LabInfo } from '../types/lab';
 import { INITIAL_LAB_INFO } from '../data/staffAndFacilitiesData';
 import { resolveHandwrittenSignatureSrc } from '../assets/signatureImages';
 import { 
@@ -12,13 +12,9 @@ import {
   Clock, 
   MapPin, 
   CheckCircle2,
-  Award,
-  Stamp, 
   ShieldCheck, 
   UserCheck, 
   X,
-  FileCheck,
-  Stethoscope,
   Building,
   Check
 } from 'lucide-react';
@@ -47,7 +43,18 @@ export const StaffAndFacilitiesManager: React.FC<StaffAndFacilitiesManagerProps>
   const [activeTab, setActiveTab] = useState<'info' | 'staff' | 'facilities'>('staff');
   const [labInfoForm, setLabInfoForm] = useState<LabInfo>(labInfo);
   const [infoSavedAlert, setInfoSavedAlert] = useState(false);
-  const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('all');
+
+  useEffect(() => {
+    setLabInfoForm(labInfo);
+  }, [labInfo]);
+
+  useEffect(() => {
+    setActiveChemistSig(defaultSignatures.labChemist);
+    setActiveVerifierSig(defaultSignatures.verifiedBy);
+    setActivePathologistSig(defaultSignatures.pathologist);
+    setActivePhlebotomistSig(defaultSignatures.phlebotomist || '');
+    setActiveVisitCoordSig(defaultSignatures.visitCoordinator || '');
+  }, [defaultSignatures]);
 
   // Staff Modal State
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
@@ -88,7 +95,6 @@ export const StaffAndFacilitiesManager: React.FC<StaffAndFacilitiesManagerProps>
   const [selectedChemistId, setSelectedChemistId] = useState('');
   const [selectedVerifierId, setSelectedVerifierId] = useState('');
   const [selectedPathologistId, setSelectedPathologistId] = useState('');
-  const [includeOfficialSeal, setIncludeOfficialSeal] = useState(true);
   const [activeVerifierSig, setActiveVerifierSig] = useState(defaultSignatures.verifiedBy);
   const [activePathologistSig, setActivePathologistSig] = useState(defaultSignatures.pathologist);
   const [activePhlebotomistSig, setActivePhlebotomistSig] = useState(defaultSignatures.phlebotomist || '');
@@ -307,8 +313,20 @@ export const StaffAndFacilitiesManager: React.FC<StaffAndFacilitiesManagerProps>
         </div>
 
         {/* Tab Toggle buttons */}
-        <div className="flex items-center gap-2 bg-slate-800/80 p-1 rounded-xl border border-slate-700">
+        <div className="flex flex-wrap items-center gap-2 bg-slate-800/80 p-1 rounded-xl border border-slate-700">
           <button
+            type="button"
+            onClick={() => setActiveTab('info')}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+              activeTab === 'info' ? 'bg-rose-700 text-white shadow-md' : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>بيانات وهوية المعمل</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('staff')}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'staff' ? 'bg-rose-700 text-white shadow-md' : 'text-slate-300 hover:text-white'
@@ -319,6 +337,7 @@ export const StaffAndFacilitiesManager: React.FC<StaffAndFacilitiesManagerProps>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('facilities')}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
               activeTab === 'facilities' ? 'bg-rose-700 text-white shadow-md' : 'text-slate-300 hover:text-white'
@@ -352,9 +371,6 @@ export const StaffAndFacilitiesManager: React.FC<StaffAndFacilitiesManagerProps>
             onSubmit={(e) => {
               e.preventDefault();
               if (onUpdateLabInfo) onUpdateLabInfo(labInfoForm);
-              try {
-                localStorage.setItem('rt_lab_info_v1', JSON.stringify(labInfoForm));
-              } catch {}
               setInfoSavedAlert(true);
               setTimeout(() => setInfoSavedAlert(false), 3000);
             }}
@@ -452,6 +468,28 @@ export const StaffAndFacilitiesManager: React.FC<StaffAndFacilitiesManagerProps>
                   value={labInfoForm.instapay}
                   onChange={e => setLabInfoForm({ ...labInfoForm, instapay: e.target.value })}
                   className="w-full p-2.5 border border-slate-300 rounded-lg font-mono text-indigo-700 font-bold"
+                  dir="ltr"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-bold mb-1">هاتف إضافي / فرعي</label>
+                <input
+                  type="text"
+                  value={labInfoForm.phone || ''}
+                  onChange={e => setLabInfoForm({ ...labInfoForm, phone: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg font-mono font-bold"
+                  dir="ltr"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-bold mb-1">رقم فودافون كاش (Vodafone Cash)</label>
+                <input
+                  type="text"
+                  value={labInfoForm.vodafoneCash || ''}
+                  onChange={e => setLabInfoForm({ ...labInfoForm, vodafoneCash: e.target.value })}
+                  className="w-full p-2.5 border border-slate-300 rounded-lg font-mono font-bold text-rose-800"
                   dir="ltr"
                 />
               </div>
@@ -654,7 +692,9 @@ export const StaffAndFacilitiesManager: React.FC<StaffAndFacilitiesManagerProps>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {staffMembers.filter(s => selectedDeptFilter === 'all' || s.department === selectedDeptFilter).map((staff) => {
+              {[...staffMembers]
+                .sort((a, b) => a.name.localeCompare(b.name, 'ar', { sensitivity: 'base' }))
+                .map((staff) => {
                 const assignedBranch = facilities.find(f => f.id === staff.branchId);
 
                 return (
@@ -740,7 +780,9 @@ export const StaffAndFacilitiesManager: React.FC<StaffAndFacilitiesManagerProps>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {facilities.map((fac) => (
+              {[...facilities]
+                .sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar', { sensitivity: 'base' }))
+                .map((fac) => (
                 <div
                   key={fac.id}
                   className={`p-5 rounded-2xl border transition-all space-y-4 flex flex-col justify-between ${
@@ -822,7 +864,7 @@ export const StaffAndFacilitiesManager: React.FC<StaffAndFacilitiesManagerProps>
                       >
                         <Edit3 className="w-4 h-4" />
                       </button>
-                      {!fac.isMainBranch && (
+                      {facilities.length > 1 && (
                         <button
                           onClick={() => handleDeleteFacility(fac.id, fac.nameAr)}
                           className="p-1.5 text-rose-600 hover:text-rose-800 hover:bg-rose-50 rounded-lg transition-colors"

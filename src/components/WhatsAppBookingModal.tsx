@@ -43,12 +43,12 @@ export interface WhatsAppBookingModalProps {
     branchName?: string;
     branchAddress?: string;
     branchPhone?: string;
-    testsDetails?: { nameAr: string; nameEn?: string; code?: string; price?: number }[];
+    testsDetails?: { nameAr: string; nameEn?: string; code?: string; price?: number; fastingInstructions?: string }[];
     testsList?: string;
     packageName?: string;
     packagePrice?: number;
     packageOriginalPrice?: number;
-    extraTestsDetails?: { nameAr: string; nameEn?: string; code?: string; price?: number }[];
+    extraTestsDetails?: { nameAr: string; nameEn?: string; code?: string; price?: number; fastingInstructions?: string }[];
     subtotal: number;
     testsSubtotal?: number;
     grossTotal?: number;
@@ -278,7 +278,7 @@ export const WhatsAppBookingModal: React.FC<WhatsAppBookingModalProps> = ({
                 </span>
               </div>
               <p className="text-emerald-100 text-xs">
-                اختصارات التحاليل فقط بدون أسعار فردية · المبلغ الكلي وبعد الخصم · باسم{' '}
+                اختصارات التحاليل المضبوطة والشروط · رسوم الزيارة والتحاليل بعد الخصم والإجمالي النهائي ·{' '}
                 <strong className="text-white">{labInfo?.labNameAr || LAB_NAME_AR}</strong>
               </p>
             </div>

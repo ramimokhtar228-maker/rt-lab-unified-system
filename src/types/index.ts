@@ -58,6 +58,7 @@ export interface InvoiceTestItem {
   maxNormal?: number;
   textReference?: string;
   method?: string;
+  fastingInstructions?: string;
   itemKind?: 'profile' | 'individual' | 'package';
 }
 
@@ -79,6 +80,8 @@ export interface IncomeRecord {
   visitAddress?: string;
   visitSpecialist?: string;
   branchRepresentative?: string;
+  receptionistName?: string;
+  responsibleDoctor?: string;
   branchId?: string;
   branchName?: string;
   loyaltyDiscountEGP?: number;
@@ -336,6 +339,8 @@ export interface LabInfo {
   mainAddress: string;
   instapay: string;
   vodafoneCash: string;
+  directorAr?: string;
+  directorEn?: string;
 }
 
 export interface LabFacility {
@@ -352,6 +357,7 @@ export interface LabFacility {
   availableServices?: string[];
   isMainBranch: boolean;
   isActive: boolean;
+  updatedAt?: string;
 }
 
 export type StaffRole = 'admin' | 'accountant' | 'receptionist' | 'chemist' | 'pathologist' | 'phlebotomist' | 'verifier' | 'visit_coordinator' | 'custom';
@@ -411,6 +417,7 @@ export interface Patient {
   appointmentTime?: string;
   paymentMethod?: PaymentMethod;
   discountType?: 'percentage' | 'daily_fixed' | 'package_bundle' | 'dynamic_lab' | 'coupon' | 'none';
+  discountMode?: 'none' | 'percentage' | 'fixed_offer' | 'loyalty_points' | 'loyalty_card';
   couponCode?: string;
   sampleCollected?: boolean;
   sampleCollectedAt?: string;
@@ -423,6 +430,8 @@ export interface Patient {
   phlebotomist?: string;
   visitSpecialist?: string;
   branchRepresentative?: string;
+  receptionistName?: string;
+  responsibleDoctor?: string;
   branchId?: string;
   branchName?: string;
   testsSubtotal?: number;
@@ -542,7 +551,7 @@ export interface LabStaffSignatures {
   hideSignatures?: boolean;
 }
 
-export type ReportStatus = 'draft' | 'in_progress' | 'verified' | 'released';
+export type ReportStatus = 'draft' | 'in_progress' | 'medical_review' | 'verified' | 'released';
 
 export interface PatientSheetMeta {
   unitName?: string;

@@ -20,7 +20,9 @@ import {
   ArrowRight,
   TrendingUp,
   Receipt,
-  RefreshCw
+  RefreshCw,
+  ListChecks,
+  PieChart
 } from 'lucide-react';
 import { IncomeRecord, PaymentStatus, PaymentMethod } from '../types';
 import { InvoicePrintModal } from './InvoicePrintModal';
@@ -41,24 +43,80 @@ export const IncomeModule: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'partial' | 'unpaid'>('all');
   const [methodFilter, setMethodFilter] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'list' | 'daily_breakdown' | 'monthly_statement'>('list');
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
   const [selectedInvoiceForPrint, setSelectedInvoiceForPrint] = useState<IncomeRecord | null>(null);
 
-  // Filtered Invoices
+  // Filtered Invoices (Sorted Alphabetically by Patient Name)
   const filteredInvoices = useMemo(() => {
-    return incomeRecords.filter(inv => {
-      const matchesSearch =
-        inv.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        inv.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        inv.barcode.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (inv.patientPhone || '').includes(searchTerm) ||
-        inv.labNumber.toLowerCase().includes(searchTerm.toLowerCase());
+    return incomeRecords
+      .filter(inv => {
+        const matchesSearch =
+          inv.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          inv.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          inv.barcode.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (inv.patientPhone || '').includes(searchTerm) ||
+          inv.labNumber.toLowerCase().includes(searchTerm.toLowerCase());
 
-      const matchesStatus = statusFilter === 'all' ? true : inv.paymentStatus === statusFilter;
-      const matchesMethod = methodFilter === 'all' ? true : inv.paymentMethod === methodFilter;
+        const matchesStatus = statusFilter === 'all' ? true : inv.paymentStatus === statusFilter;
+        const matchesMethod = methodFilter === 'all' ? true : inv.paymentMethod === methodFilter;
 
-      return matchesSearch && matchesStatus && matchesMethod;
-    });
+        return matchesSearch && matchesStatus && matchesMethod;
+      })
+      .sort((a, b) => (a.patientName || '').localeCompare(b.patientName || '', 'ar', { sensitivity: 'base' }));
   }, [incomeRecords, searchTerm, statusFilter, methodFilter]);
+
+  // Daily Breakdown Groups (each day has alphabetical cases)
+  const dailyGroups = useMemo(() => {
+    const map = new Map<string, IncomeRecord[]>();
+    filteredInvoices.forEach(inv => {
+      const dayKey = (inv.createdAt || '').substring(0, 10) || 'غير محدد';
+      if (!map.has(dayKey)) map.set(dayKey, []);
+      map.get(dayKey)!.push(inv);
+    });
+    return Array.from(map.entries())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([day, list]) => {
+        const sortedList = [...list].sort((a, b) =>
+          (a.patientName || '').localeCompare(b.patientName || '', 'ar', { sensitivity: 'base' })
+        );
+        const totalNet = sortedList.reduce((s, i) => s + i.netAmount, 0);
+        const totalPaid = sortedList.reduce((s, i) => s + i.paidAmount, 0);
+        const totalRem = sortedList.reduce((s, i) => s + i.remainingAmount, 0);
+        const totalCash = sortedList.filter(i => i.paymentMethod === 'cash').reduce((s, i) => s + i.paidAmount, 0);
+        const totalVisaOrElec = sortedList.filter(i => i.paymentMethod !== 'cash' && i.paymentMethod !== 'deferred').reduce((s, i) => s + i.paidAmount, 0);
+        return { day, list: sortedList, totalNet, totalPaid, totalRem, totalCash, totalVisaOrElec };
+      });
+  }, [filteredInvoices]);
+
+  // Monthly Financial Statement (Paid vs Remaining Cases)
+  const monthlyStatement = useMemo(() => {
+    const monthList = incomeRecords
+      .filter(inv => (inv.createdAt || '').startsWith(selectedMonth))
+      .sort((a, b) => (a.patientName || '').localeCompare(b.patientName || '', 'ar', { sensitivity: 'base' }));
+    const paidCases = monthList.filter(i => i.remainingAmount <= 0 || i.paymentStatus === 'paid');
+    const remainingCases = monthList.filter(i => i.remainingAmount > 0);
+    const grossBilled = monthList.reduce((s, i) => s + i.netAmount, 0);
+    const totalCollectedAmt = monthList.reduce((s, i) => s + i.paidAmount, 0);
+    const totalRemainingAmt = monthList.reduce((s, i) => s + i.remainingAmount, 0);
+    const cashSum = monthList.filter(i => i.paymentMethod === 'cash').reduce((s, i) => s + i.paidAmount, 0);
+    const visaSum = monthList.filter(i => i.paymentMethod === 'visa').reduce((s, i) => s + i.paidAmount, 0);
+    const elecSum = monthList.filter(i => ['instapay', 'vodafone_cash', 'bank_transfer'].includes(i.paymentMethod)).reduce((s, i) => s + i.paidAmount, 0);
+    return {
+      monthList,
+      paidCases,
+      remainingCases,
+      grossBilled,
+      totalCollectedAmt,
+      totalRemainingAmt,
+      cashSum,
+      visaSum,
+      elecSum
+    };
+  }, [incomeRecords, selectedMonth]);
 
   // Aggregate Metrics
   const totalBilled = filteredInvoices.reduce((sum, i) => sum + i.netAmount, 0);
@@ -175,7 +233,63 @@ export const IncomeModule: React.FC = () => {
         </div>
       </div>
 
+      {/* View Mode Switcher Tabs */}
+      <div className="bg-white rounded-2xl p-2 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => setViewMode('list')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl transition-all cursor-pointer ${
+              viewMode === 'list' ? 'bg-rose-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Receipt className="w-4 h-4" />
+            <span>سجل الفواتير (أ - ي)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('daily_breakdown')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl transition-all cursor-pointer ${
+              viewMode === 'daily_breakdown' ? 'bg-rose-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            <span>تفصيل كل يوم على حدة ({dailyGroups.length} يوم)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('monthly_statement')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl transition-all cursor-pointer ${
+              viewMode === 'monthly_statement' ? 'bg-rose-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <PieChart className="w-4 h-4" />
+            <span>البيان المالي الشهري (المدفوع والمتبقي)</span>
+          </button>
+        </div>
+
+        {viewMode === 'monthly_statement' && (
+          <div className="flex items-center gap-2">
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="text-xs font-mono font-bold px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50"
+            />
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>طباعة البيان</span>
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Filters & Search */}
+      {viewMode !== 'monthly_statement' && (
       <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
@@ -232,8 +346,210 @@ export const IncomeModule: React.FC = () => {
           </select>
         </div>
       </div>
+      )}
 
-      {/* Invoices Table */}
+      {/* VIEW: DAILY BREAKDOWN PER DAY */}
+      {viewMode === 'daily_breakdown' && (
+        <div className="space-y-4">
+          {dailyGroups.length === 0 ? (
+            <div className="bg-white rounded-2xl p-10 text-center text-slate-400 text-xs border border-slate-200">
+              لا توجد معاملات مالية مطابقة لعرضها بالتفصيل اليومي.
+            </div>
+          ) : (
+            dailyGroups.map(group => (
+              <div key={group.day} className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="bg-slate-900 text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <Calendar className="w-4 h-4 text-rose-400" />
+                    <span className="font-mono font-black text-sm">{group.day}</span>
+                    <span className="bg-white/10 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+                      {group.list.length} حالة
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
+                    <span>نقدي: <strong className="text-emerald-300">{group.totalCash.toLocaleString('en-US')} ج.م</strong></span>
+                    <span>فيزا/إلكتروني: <strong className="text-sky-300">{group.totalVisaOrElec.toLocaleString('en-US')} ج.م</strong></span>
+                    <span>المحصل: <strong className="text-emerald-400 font-black">{group.totalPaid.toLocaleString('en-US')} ج.م</strong></span>
+                    <span>المتبقي: <strong className="text-amber-300 font-black">{group.totalRem.toLocaleString('en-US')} ج.م</strong></span>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-right text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                      <tr>
+                        <th className="p-3">رقم الفاتورة / المعمل</th>
+                        <th className="p-3">اسم المريض (أ - ي)</th>
+                        <th className="p-3">التحاليل</th>
+                        <th className="p-3">طريقة الدفع</th>
+                        <th className="p-3">الصافي</th>
+                        <th className="p-3">المدفوع</th>
+                        <th className="p-3">المتبقي</th>
+                        <th className="p-3 text-center">إجراء</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {group.list.map(inv => {
+                        const isFullyPaid = inv.paymentStatus === 'paid' && inv.remainingAmount === 0;
+                        return (
+                          <tr key={inv.id} className="hover:bg-slate-50/80">
+                            <td className="p-3 font-mono font-bold text-slate-800">{inv.invoiceNumber} · <span className="text-rose-800">{inv.labNumber}</span></td>
+                            <td className="p-3 font-bold text-slate-900">{inv.patientName}</td>
+                            <td className="p-3 text-slate-600 max-w-[200px] truncate">{inv.tests.map(t => t.nameAr).join('، ')}</td>
+                            <td className="p-3 text-slate-700 font-semibold">{inv.paymentMethod}</td>
+                            <td className="p-3 font-mono font-bold text-slate-900">{inv.netAmount} ج.م</td>
+                            <td className="p-3 font-mono font-bold text-emerald-700">{inv.paidAmount} ج.م</td>
+                            <td className="p-3 font-mono font-bold text-amber-700">{inv.remainingAmount} ج.م</td>
+                            <td className="p-3 text-center">
+                              <div className="flex items-center justify-center gap-1">
+                                <button type="button" onClick={() => setSelectedInvoiceForPrint(inv)} className="p-1.5 rounded bg-rose-50 text-rose-900 hover:bg-rose-100 cursor-pointer" title="طباعة">
+                                  <Printer className="w-3.5 h-3.5" />
+                                </button>
+                                {!isFullyPaid && (
+                                  <button type="button" onClick={() => handleMarkAsPaid(inv)} className="px-2 py-1 rounded bg-emerald-600 text-white font-bold text-[10px] cursor-pointer">
+                                    سداد
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* VIEW: MONTHLY FINANCIAL STATEMENT (PAID VS REMAINING) */}
+      {viewMode === 'monthly_statement' && (
+        <div className="space-y-6">
+          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-black text-slate-900">البيان المالي الشهري لحالات المعمل ({selectedMonth})</h2>
+                <p className="text-xs text-slate-500">تجميع وحصر شامل للحالات المسددة بالكامل والحالات المتبقي عليها رصيد خلال الشهر</p>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-mono">
+                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
+                  مسددة بالكامل: {monthlyStatement.paidCases.length} حالة
+                </span>
+                <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                  متبقي عليها رصيد: {monthlyStatement.remainingCases.length} حالة
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-slate-500 block">إجمالي الفواتير</span>
+                <strong className="text-base font-black font-mono text-slate-900">{monthlyStatement.grossBilled.toLocaleString('en-US')} ج.م</strong>
+              </div>
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <span className="text-emerald-800 font-bold block">إجمالي المدفوع فعلياً</span>
+                <strong className="text-base font-black font-mono text-emerald-900">{monthlyStatement.totalCollectedAmt.toLocaleString('en-US')} ج.م</strong>
+              </div>
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                <span className="text-amber-800 font-bold block">إجمالي المتبقي</span>
+                <strong className="text-base font-black font-mono text-amber-900">{monthlyStatement.totalRemainingAmt.toLocaleString('en-US')} ج.م</strong>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-slate-500 block">تحصيل نقدي</span>
+                <strong className="text-base font-black font-mono text-slate-800">{monthlyStatement.cashSum.toLocaleString('en-US')} ج.م</strong>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-slate-500 block">فيزا POS</span>
+                <strong className="text-base font-black font-mono text-slate-800">{monthlyStatement.visaSum.toLocaleString('en-US')} ج.م</strong>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="text-slate-500 block">تحويلات وإلكتروني</span>
+                <strong className="text-base font-black font-mono text-slate-800">{monthlyStatement.elecSum.toLocaleString('en-US')} ج.م</strong>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Paid Cases Statement */}
+            <div className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
+              <div className="bg-emerald-900 text-white px-4 py-3 flex items-center justify-between text-xs font-bold">
+                <span>الحالات المسددة بالكامل ({monthlyStatement.paidCases.length})</span>
+                <span className="font-mono">{monthlyStatement.paidCases.reduce((s, i) => s + i.paidAmount, 0).toLocaleString('en-US')} ج.م</span>
+              </div>
+              <div className="overflow-x-auto max-h-[420px]">
+                <table className="w-full text-right text-xs">
+                  <thead className="bg-emerald-50 text-emerald-900 font-bold border-b border-emerald-100">
+                    <tr>
+                      <th className="p-2.5">اسم المريض (أ - ي)</th>
+                      <th className="p-2.5">التاريخ</th>
+                      <th className="p-2.5">الطريقة</th>
+                      <th className="p-2.5">المدفوع</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {monthlyStatement.paidCases.length === 0 ? (
+                      <tr><td colSpan={4} className="p-6 text-center text-slate-400">لا توجد حالات مسددة بالكامل في هذا الشهر</td></tr>
+                    ) : (
+                      monthlyStatement.paidCases.map(inv => (
+                        <tr key={inv.id} className="hover:bg-emerald-50/30">
+                          <td className="p-2.5 font-bold text-slate-900">{inv.patientName} <span className="block font-mono text-[10px] text-slate-400">{inv.labNumber}</span></td>
+                          <td className="p-2.5 font-mono text-slate-600">{inv.createdAt.substring(0, 10)}</td>
+                          <td className="p-2.5 text-slate-600">{inv.paymentMethod}</td>
+                          <td className="p-2.5 font-mono font-black text-emerald-700">{inv.paidAmount} ج.م</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Remaining / Unpaid Cases Statement */}
+            <div className="bg-white rounded-2xl border border-amber-200 shadow-sm overflow-hidden">
+              <div className="bg-amber-800 text-white px-4 py-3 flex items-center justify-between text-xs font-bold">
+                <span>الحالات المتبقي عليها رصيد ({monthlyStatement.remainingCases.length})</span>
+                <span className="font-mono">متبقي: {monthlyStatement.remainingCases.reduce((s, i) => s + i.remainingAmount, 0).toLocaleString('en-US')} ج.م</span>
+              </div>
+              <div className="overflow-x-auto max-h-[420px]">
+                <table className="w-full text-right text-xs">
+                  <thead className="bg-amber-50 text-amber-900 font-bold border-b border-amber-100">
+                    <tr>
+                      <th className="p-2.5">اسم المريض (أ - ي)</th>
+                      <th className="p-2.5">الصافي</th>
+                      <th className="p-2.5">المدفوع</th>
+                      <th className="p-2.5">المتبقي</th>
+                      <th className="p-2.5 text-center">تسوية</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {monthlyStatement.remainingCases.length === 0 ? (
+                      <tr><td colSpan={5} className="p-6 text-center text-slate-400">لا توجد حالات متبقية في هذا الشهر</td></tr>
+                    ) : (
+                      monthlyStatement.remainingCases.map(inv => (
+                        <tr key={inv.id} className="hover:bg-amber-50/30">
+                          <td className="p-2.5 font-bold text-slate-900">{inv.patientName} <span className="block font-mono text-[10px] text-slate-400">{inv.labNumber}</span></td>
+                          <td className="p-2.5 font-mono text-slate-800">{inv.netAmount}</td>
+                          <td className="p-2.5 font-mono text-emerald-700 font-bold">{inv.paidAmount}</td>
+                          <td className="p-2.5 font-mono text-rose-700 font-black">{inv.remainingAmount} ج.م</td>
+                          <td className="p-2.5 text-center">
+                            <button type="button" onClick={() => handleMarkAsPaid(inv)} className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] cursor-pointer">
+                              سداد
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW: ALPHABETICAL INVOICES TABLE */}
+      {viewMode === 'list' && (
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-right text-xs">
@@ -387,6 +703,7 @@ export const IncomeModule: React.FC = () => {
           </table>
         </div>
       </div>
+      )}
 
       {/* Invoice Print Modal */}
       {selectedInvoiceForPrint && (

@@ -232,6 +232,34 @@ export const ClientEditModal: React.FC<ClientEditModalProps> = ({
               />
             </div>
 
+            {/* Receptionist */}
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">
+                موظف الاستقبال:
+              </label>
+              <input
+                type="text"
+                value={formData.receptionistName || ''}
+                onChange={(e) => setFormData({ ...formData, receptionistName: e.target.value })}
+                placeholder="مثال: أ/ هدى السيد رضوان"
+                className="w-full text-xs font-bold bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+
+            {/* Responsible Doctor */}
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">
+                الطبيب المسؤول (بالمعمل):
+              </label>
+              <input
+                type="text"
+                value={formData.responsibleDoctor || ''}
+                onChange={(e) => setFormData({ ...formData, responsibleDoctor: e.target.value })}
+                placeholder="مثال: أ.د. رامي مختار"
+                className="w-full text-xs font-bold bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+
             {/* Referring Doctor */}
             <div className="sm:col-span-2">
               <label className="block text-xs font-bold text-slate-300 mb-1">

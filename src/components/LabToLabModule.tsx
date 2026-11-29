@@ -65,18 +65,20 @@ export const LabToLabModule: React.FC = () => {
   }, [labToLabOrders]);
 
   const filteredOrders = useMemo(() => {
-    return labToLabOrders.filter(order => {
-      if (statusFilter !== 'all' && order.resultStatus !== statusFilter) return false;
-      if (searchTerm.trim()) {
-        const term = searchTerm.toLowerCase();
-        const matchesPatient = order.patientName.toLowerCase().includes(term);
-        const matchesLabNo = order.patientLabNumber.toLowerCase().includes(term);
-        const matchesExtLab = order.externalLabName.toLowerCase().includes(term);
-        const matchesOrderNo = order.orderNumber.toLowerCase().includes(term);
-        if (!matchesPatient && !matchesLabNo && !matchesExtLab && !matchesOrderNo) return false;
-      }
-      return true;
-    });
+    return labToLabOrders
+      .filter(order => {
+        if (statusFilter !== 'all' && order.resultStatus !== statusFilter) return false;
+        if (searchTerm.trim()) {
+          const term = searchTerm.toLowerCase();
+          const matchesPatient = order.patientName.toLowerCase().includes(term);
+          const matchesLabNo = order.patientLabNumber.toLowerCase().includes(term);
+          const matchesExtLab = order.externalLabName.toLowerCase().includes(term);
+          const matchesOrderNo = order.orderNumber.toLowerCase().includes(term);
+          if (!matchesPatient && !matchesLabNo && !matchesExtLab && !matchesOrderNo) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (a.patientName || '').localeCompare(b.patientName || '', 'ar', { sensitivity: 'base' }));
   }, [labToLabOrders, statusFilter, searchTerm]);
 
     const handleOpenEditOrder = (o: LabToLabOrder) => {

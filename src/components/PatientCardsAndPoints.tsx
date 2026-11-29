@@ -302,12 +302,14 @@ export const PatientCardsAndPoints: React.FC<PatientCardsAndPointsProps> = ({
     return Math.round(cash * config.pointsPerEGP);
   };
 
-  const filteredProfiles = loyaltyProfiles.filter(p => 
-    p.patientName.includes(searchTerm) ||
-    p.phone.includes(searchTerm) ||
-    (p.cardNumber && p.cardNumber.includes(searchTerm)) ||
-    p.barcode.includes(searchTerm)
-  );
+  const filteredProfiles = loyaltyProfiles
+    .filter(p =>
+      p.patientName.includes(searchTerm) ||
+      p.phone.includes(searchTerm) ||
+      (p.cardNumber && p.cardNumber.includes(searchTerm)) ||
+      p.barcode.includes(searchTerm)
+    )
+    .sort((a, b) => (a.patientName || '').localeCompare(b.patientName || '', 'ar', { sensitivity: 'base' }));
 
   // Open Edit Modal
   const handleOpenEditModal = () => {

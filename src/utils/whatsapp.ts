@@ -35,53 +35,144 @@ export function openWhatsApp(phone: string, message: string): void {
 
 /** شروط واحتياطات التحاليل: تُبنى تلقائياً حسب نوع كل تحليل */
 export function buildTestPrecautions(
-  tests: { nameAr?: string; nameEn?: string; code?: string }[] = [],
+  tests: { nameAr?: string; nameEn?: string; code?: string; fastingInstructions?: string }[] = [],
   fastingHours = 0,
   isHomeVisit = false
 ): string[] {
   const haystack = tests.map(t => `${t.nameAr || ''} ${t.nameEn || ''} ${t.code || ''}`).join(' | ');
   const tips: string[] = [];
-  const add = (...items: string[]) => items.forEach(item => { if (!tips.includes(item)) tips.push(item); });
+  const add = (...items: string[]) => items.forEach(item => { if (item && !tips.includes(item)) tips.push(item); });
+
   const rules: { pattern: RegExp; tips: string[] }[] = [
-    { pattern: /سكر صائم|سكر عشوائي|جلوكوز|glucose|fbs|rbs|ogtt|gtt/i, tips: ['صيام ٨–١٢ ساعة لتحليل السكر (الماء مسموح فقط)'] },
-    { pattern: /سكر تراكمي|hba1c|glycated/i, tips: ['السكر التراكمي لا يشترط الصيام — يمكن السحب في أي وقت'] },
-    { pattern: /دهون|كوليسترول|triglycer|lipid|chol|ldl|hdl/i, tips: ['صيام ١٢–١٤ ساعة لتحاليل دهون الدم'] },
-    { pattern: /وظائف كبد|liver|alt|ast|bilirubin|alp|ggt/i, tips: ['يفضل صيام ٤ ساعات قبل وظائف الكبد'] },
-    { pattern: /وظائف كلى|kidney|creatinine|urea|uric/i, tips: ['شرب ماء كافٍ قبل السحب وإبلاغ الفريق بالأدوية المزمنة'] },
-    { pattern: /صورة دم|دم كاملة|cbc|esr|crp|هيموجلوبين|hemoglobin/i, tips: ['صورة الدم لا تشترط الصيام'] },
-    { pattern: /هرمون|hormone|tsh|t3|t4|prolactin|testosterone|estradiol|fsh|lh|cortisol|amh/i, tips: ['يفضل السحب صباحاً بين ٨ و١٠ صباحاً للتحاليل الهرمونية', 'إبلاغ الفريق بأي أدوية هرمونية تُؤخذ حالياً'] },
-    { pattern: /فيتامين د|vitamin d|vit d|كالسيوم|calcium/i, tips: ['فيتامين د والكالسيوم لا يشترطان الصيام'] },
-    { pattern: /حديد|ferritin|iron|transferrin/i, tips: ['يفضل السحب صباحاً وقبل تناول مكملات الحديد'] },
-    { pattern: /سيولة|pt\b|inr|aptt|d.?dimer|fibrinogen/i, tips: ['إبلاغ الفريق إذا كنت تتناول أدوية سيولة مثل الأسبرين أو الماريفان'] },
-    { pattern: /مزرعة|culture|حساسية|sensitivity/i, tips: ['يجب التجميع قبل بدء المضاد الحيوي إن أمكن'] },
-    { pattern: /بول|urine|microalbumin/i, tips: ['عينة بول وسطى في حاوية معقمة — يفضل أول بول في الصباح'] },
-    { pattern: /براز|stool|parasite/i, tips: ['عينة براز طازجة في حاوية نظيفة وجافة'] },
-    { pattern: /حمل|pregnancy|hcg|beta/i, tips: ['تحليل الحمل يمكن إجراؤه في أي وقت من اليوم'] },
-    { pattern: /psa|prostate/i, tips: ['يُفضل الامتناع عن المجهود البدني والجماع ٤٨ ساعة قبل تحليل PSA'] },
-    { pattern: /سائل منوي|semen|sperm/i, tips: ['الامتناع ٣–٥ أيام قبل سحب عينة السائل المنوي'] }
+    { pattern: /سكر صائم|fasting blood sugar|fasting glucose|\bfbs\b|ogtt|\bgtt\b/i, tips: ['تحليل السكر الصائم / المنحنى: صيام ٨–١٢ ساعة (الماء مسموح فقط)'] },
+    { pattern: /فاطر|بعد الأكل|postprandial|\bppbs\b|2hpp|2-hour/i, tips: ['تحليل السكر الفاطر (PPBS): يتم السحب بعد ساعتين بالضبط من بداية تناول وجبة كاملة'] },
+    { pattern: /سكر عشوائي|random blood sugar|\brbs\b/i, tips: ['السكر العشوائي (RBS): لا يشترط الصيام'] },
+    { pattern: /سكر تراكمي|hba1c|glycated/i, tips: ['السكر التراكمي (HbA1c): لا يشترط الصيام — يمكن السحب في أي وقت'] },
+    { pattern: /دهون|كوليسترول|triglycer|lipid|chol|\bldl\b|\bhdl\b|\bvldl\b/i, tips: ['صورة الدهون والكوليسترول: صيام ١٢–١٤ ساعة مع تجنب الوجبات الدسمة باليوم السابق'] },
+    { pattern: /وظائف كبد|\blft\b|liver|\balt\b|\bast\b|\bsgot\b|\bsgpt\b|bilirubin|\balp\b|\bggt\b/i, tips: ['وظائف الكبد: يفضل صيام ٤–٦ ساعات قبل السحب'] },
+    { pattern: /وظائف كلى|\bkft\b|kidney|creatinine|urea|uric/i, tips: ['وظائف الكلى وحمض البوليك: شرب ماء كافٍ وتجنب اللحوم الحمراء والمجهود الشاق باليوم السابق'] },
+    { pattern: /صورة دم|دم كاملة|\bcbc\b|\besr\b|\bcrp\b|هيموجلوبين|hemoglobin/i, tips: ['صورة الدم الكاملة (CBC) ودلالات الالتهاب: لا تشترط الصيام'] },
+    { pattern: /غدة درقية|\btsh\b|\bft3\b|\bft4\b|\bt3\b|\bt4\b|thyroid/i, tips: ['تحاليل الغدة الدرقية: التوقف عن الفيتامينات المحتوية على البيوتين قبل السحب بـ ٤٨ ساعة، والسحب قبل جرعة دواء الغدة الصباحية'] },
+    { pattern: /هرمون|hormone|prolactin|testosterone|estradiol|\be2\b|\bfsh\b|\blh\b|cortisol|\bamh\b/i, tips: ['التحاليل الهرمونية (مثل البرولاكتين والكورتيزول): يفضل السحب صباحاً بين ٨ و١٠ صباحاً بعد راحة تامة ١٥–٣٠ دقيقة'] },
+    { pattern: /فيتامين د|vitamin d|vit d|كالسيوم|calcium/i, tips: ['فيتامين د والكالسيوم: لا يشترطان الصيام'] },
+    { pattern: /حديد|ferritin|\biron\b|transferrin|\btibc\b/i, tips: ['تحاليل الحديد والفيريتين: يفضل السحب صباحاً بعد صيام ٤–٦ ساعات وقبل تناول مكملات الحديد'] },
+    { pattern: /سيولة|\bpt\b|\binr\b|\baptt\b|d.?dimer|fibrinogen/i, tips: ['تحاليل السيولة (PT/INR): إبلاغ الفريق إذا كنت تتناول أدوية سيولة مثل الأسبرين أو الماريفان وتوقيت آخر جرعة'] },
+    { pattern: /مزرعة|culture|حساسية|sensitivity/i, tips: ['المزرعة والحساسية: التوقف عن المضادات الحيوية قبل التجميع بـ ٤٨–٧٢ ساعة أو إبلاغ المعمل'] },
+    { pattern: /جرثومة|هيليكوباكتر|h\.?\s*pylori/i, tips: ['جرثومة المعدة: التوقف عن المضادات الحيوية وأدوية الحموضة (PPI) لمدة ١٤ يوماً قبل الفحص إن أمكن'] },
+    { pattern: /بول|urine|microalbumin/i, tips: ['تحليل البول: عينة بول وسطى في حاوية معقمة (يفضل أول بول صباحاً)'] },
+    { pattern: /براز|stool|parasite/i, tips: ['تحليل البراز: عينة طازجة في حاوية معقمة نظيفة وجافة دون اختلاط بالماء'] },
+    { pattern: /حمل|pregnancy|hcg|beta/i, tips: ['تحليل الحمل: لا يشترط الصيام ويمكن إجراؤه في أي وقت'] },
+    { pattern: /\bpsa\b|prostate/i, tips: ['تحليل PSA للبروستاتا: الامتناع عن الجماع والقسطرة وركوب الدراجات ٤٨ ساعة قبل السحب'] },
+    { pattern: /سائل منوي|semen|sperm/i, tips: ['تحليل السائل المنوي: الامتناع ٣–٥ أيام قبل سحب العينة وتسليمها بالمعمل خلال ٢٠ دقيقة'] }
   ];
   rules.forEach(rule => { if (rule.pattern.test(haystack)) add(...rule.tips); });
-  if (fastingHours > 0) add(`الصيام ${fastingHours} ساعة قبل سحب العينة (الماء مسموح)`);
+
+  tests.forEach(t => {
+    const inst = (t.fastingInstructions || '').trim();
+    if (inst && inst !== 'لا يتطلب صيام' && inst !== 'None') {
+      add(`${formatTestAbbreviation(t)}: ${inst}`);
+    }
+  });
+
+  if (fastingHours > 0) add(`الصيام لمدة ${fastingHours} ساعة قبل سحب العينة (شرب الماء فقط مسموح)`);
   add(
     isHomeVisit
-      ? 'تجهيز بطاقة الهوية أو روشتة الطبيب (إن وجدت) قبل وصول مندوب السحب بـ ١٠ دقائق'
-      : 'الحضور للفرع قبل الموعد بـ ١٠ دقائق لاستكمال بيانات السحب'
+      ? 'تجهيز بطاقة الهوية أو روشتة الطبيب (إن وجدت) قبل وصول أخصائي السحب بـ ١٠ دقائق'
+      : 'الحضور للفرع قبل الموعد بـ ١٠ دقائق لاستكمال إجراءات الاستقبال والسحب'
   );
-  add('إبلاغ فريق السحب بالأدوية التي تتناولها أو الأمراض المزمنة أو الحمل');
-  return tips.slice(0, 7);
+  add('إبلاغ فريق السحب بأي أدوية مزمنة أو مسيلات للدم أو حمل حالي');
+  return tips.slice(0, 12);
 }
 
-function formatTestAbbreviation(t: { nameAr?: string; nameEn?: string; code?: string }): string {
+const ABBREVIATION_RULES: { pattern: RegExp; abbr: string }[] = [
+  { pattern: /\bcbc\b|صورة دم|دم كاملة/i, abbr: 'CBC' },
+  { pattern: /\bhba1c\b|سكر تراكمي|glycated/i, abbr: 'HbA1c' },
+  { pattern: /\bfbs\b|سكر صائم|fasting (blood )?(glucose|sugar)/i, abbr: 'FBS' },
+  { pattern: /\bppbs\b|\b2hpp\b|فاطر|بعد الأكل|postprandial/i, abbr: '2h-PPBS' },
+  { pattern: /\brbs\b|سكر عشوائي|random (blood )?(glucose|sugar)/i, abbr: 'RBS' },
+  { pattern: /\bogtt\b|منحنى سكر/i, abbr: 'OGTT' },
+  { pattern: /\bhoma.?ir\b|مقاومة انسولين/i, abbr: 'HOMA-IR' },
+  { pattern: /lipid profile|صورة دهون/i, abbr: 'Lipid Profile' },
+  { pattern: /\btg\b|triglycer|دهون ثلاثية/i, abbr: 'TG' },
+  { pattern: /total cholesterol|كوليسترول كلي/i, abbr: 'Chol' },
+  { pattern: /\bhdl\b/i, abbr: 'HDL-C' },
+  { pattern: /\bldl\b/i, abbr: 'LDL-C' },
+  { pattern: /liver function|\blft\b|وظائف كبد/i, abbr: 'LFT' },
+  { pattern: /\bsgpt\b|\balt\b/i, abbr: 'ALT (SGPT)' },
+  { pattern: /\bsgot\b|\bast\b/i, abbr: 'AST (SGOT)' },
+  { pattern: /\balp\b|alkaline phosphatase/i, abbr: 'ALP' },
+  { pattern: /\bggt\b/i, abbr: 'GGT' },
+  { pattern: /bilirubin|صفراء/i, abbr: 'Bilirubin (T/D)' },
+  { pattern: /kidney function|\bkft\b|وظائف كلى/i, abbr: 'KFT' },
+  { pattern: /creatinine|كرياتينين/i, abbr: 'Creat' },
+  { pattern: /\burea\b|بولينا/i, abbr: 'Urea' },
+  { pattern: /uric acid|حمض البوليك|نقرس/i, abbr: 'Uric Acid' },
+  { pattern: /thyroid profile|غدة درقية/i, abbr: 'Thyroid Profile' },
+  { pattern: /\btsh\b/i, abbr: 'TSH' },
+  { pattern: /\bft3\b|free t3/i, abbr: 'FT3' },
+  { pattern: /\bft4\b|free t4/i, abbr: 'FT4' },
+  { pattern: /\bt3\b/i, abbr: 'T3' },
+  { pattern: /\bt4\b/i, abbr: 'T4' },
+  { pattern: /\besr\b|سرعة ترسيب/i, abbr: 'ESR' },
+  { pattern: /hs.?crp/i, abbr: 'hs-CRP' },
+  { pattern: /\bcrp\b/i, abbr: 'CRP' },
+  { pattern: /pt\s*\/?\s*inr|\binr\b|سيولة/i, abbr: 'PT / INR' },
+  { pattern: /\baptt\b|\bptt\b/i, abbr: 'APTT' },
+  { pattern: /d.?dimer/i, abbr: 'D-Dimer' },
+  { pattern: /ferritin|مخزون حديد/i, abbr: 'Ferritin' },
+  { pattern: /serum iron|\biron\b|حديد/i, abbr: 'Fe (Iron)' },
+  { pattern: /\btibc\b/i, abbr: 'TIBC' },
+  { pattern: /vitamin d|vit\.?\s*d|فيتامين د/i, abbr: 'Vit D (25-OH)' },
+  { pattern: /vitamin b12|vit\.?\s*b12|فيتامين ب12/i, abbr: 'Vit B12' },
+  { pattern: /calcium|\bca\b|كالسيوم/i, abbr: 'Ca' },
+  { pattern: /magnesium|\bmg\b/i, abbr: 'Mg' },
+  { pattern: /electrolytes|أملاح دم/i, abbr: 'Na / K / Cl' },
+  { pattern: /urine analysis|تحليل بول/i, abbr: 'Urine Analysis' },
+  { pattern: /stool analysis|تحليل براز/i, abbr: 'Stool Analysis' },
+  { pattern: /h\.?\s*pylori.*(stool|ag)|جرثومة المعدة بالبراز/i, abbr: 'H. Pylori Ag' },
+  { pattern: /hbsag|فيروس ب/i, abbr: 'HBsAg' },
+  { pattern: /hcv|فيروس سي/i, abbr: 'HCV Ab' },
+  { pattern: /\bhiv\b/i, abbr: 'HIV 1/2' },
+  { pattern: /total psa|\bpsa\b|بروستاتا/i, abbr: 'Total PSA' },
+  { pattern: /beta.?hcg|\bhcg\b|حمل رقمي/i, abbr: 'β-hCG' },
+  { pattern: /prolactin|هرمون اللبن/i, abbr: 'PRL' },
+  { pattern: /\bfsh\b/i, abbr: 'FSH' },
+  { pattern: /\blh\b/i, abbr: 'LH' },
+  { pattern: /estradiol|\be2\b/i, abbr: 'E2' },
+  { pattern: /testosterone|تستوستيرون/i, abbr: 'Testosterone' },
+  { pattern: /cortisol|كورتيزول/i, abbr: 'Cortisol' },
+  { pattern: /\bamh\b|مخزون مبيض/i, abbr: 'AMH' },
+  { pattern: /semen|سائل منوي/i, abbr: 'Semen Analysis' },
+  { pattern: /troponin i/i, abbr: 'cTnI' },
+  { pattern: /troponin t/i, abbr: 'cTnT' },
+  { pattern: /ck.?mb/i, abbr: 'CK-MB' },
+  { pattern: /\bcpk\b|\bck\b/i, abbr: 'CPK' },
+  { pattern: /\basot\b|ميكروب سبحي/i, abbr: 'ASOT' },
+  { pattern: /rheumatoid factor|\brf\b|روماتويد/i, abbr: 'RF' },
+  { pattern: /\bana\b/i, abbr: 'ANA' }
+];
+
+export function formatTestAbbreviation(t: { nameAr?: string; nameEn?: string; code?: string }): string {
   const code = (t.code || '').trim();
   const en = (t.nameEn || '').trim();
   const ar = (t.nameAr || '').trim();
-  const genericCodes = new Set(['TEST', 'INDIVIDUAL', 'PROFILE', 'LAB', 'PKG', '']);
-  if (code && !genericCodes.has(code.toUpperCase())) {
+  const genericCodes = new Set(['TEST', 'INDIVIDUAL', 'PROFILE', 'LAB', 'PKG', 'CUSTOM', '']);
+  if (code && !genericCodes.has(code.toUpperCase()) && code.length <= 16) {
     return code.toUpperCase();
   }
-  if (en && en.length <= 28) return en;
-  if (ar && ar.length <= 28) return ar;
-  return en || ar || 'LAB';
+  const combined = `${en} ${ar} ${code}`.trim();
+  for (const rule of ABBREVIATION_RULES) {
+    if (rule.pattern.test(combined)) {
+      return rule.abbr;
+    }
+  }
+  if (en && en.length <= 24) return en;
+  if (en) {
+    const words = en.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
+    if (words.length >= 2) return words.map(w => w[0]?.toUpperCase() || '').join('').slice(0, 6) + ` (${en.slice(0, 20)})`;
+    return en.slice(0, 24);
+  }
+  return ar || 'LAB';
 }
 
 /** Professional, concise & comprehensive Medical Booking Confirmation Message */
@@ -192,32 +283,33 @@ export function formatBookingConfirmationWhatsAppMessage(params: {
     ? '• سيصل إليكم مندوب الزيارة المنزلية في الموعد المحدد بكامل أدوات السحب المعقمة والمغلقة لمرة واحدة.'
     : '• عند الوصول للفرع يرجى التوجه لمندوب الاستقبال وإبراز رقم الملف لسرعة إنهاء السحب دون انتظار.';
 
-  // 3. Deterministic Pricing — ONLY Total Amount & Amount After Discount
-  const visitFee = params.isHomeVisit ? Math.max(0, Number(params.visitFee) || 0) : 0;
-  const discount = Math.max(0, Number(params.discountAmount) || 0);
+  // 3. Clear Financial Breakdown: Tests after discount + Visit fee + Final total
+  const visitFee = params.isHomeVisit ? Math.max(0, Math.round(Number(params.visitFee) || 0)) : 0;
+  const discount = Math.max(0, Math.round(Number(params.discountAmount) || 0));
   const netAfterDiscount = Math.max(0, Math.round(Number(params.netAmount) || 0));
 
-  let totalBeforeDiscount = 0;
-  if (params.grossTotal !== undefined && params.grossTotal > 0) {
-    totalBeforeDiscount = Math.round(Number(params.grossTotal));
-  } else if (params.packageName && params.packageOriginalPrice && params.packageOriginalPrice > (params.packagePrice || 0)) {
+  let rawTestsSubtotal = 0;
+  if (params.testsSubtotal !== undefined && params.testsSubtotal > 0) {
+    rawTestsSubtotal = Math.round(Number(params.testsSubtotal));
+  } else if (params.packageName && params.packagePrice !== undefined) {
     const extraCost = (params.extraTestsDetails || []).reduce((s, t) => s + (Number(t.price) || 0), 0);
-    totalBeforeDiscount = Math.round(Number(params.packageOriginalPrice) + extraCost + visitFee);
-  } else if (params.testsSubtotal !== undefined) {
-    totalBeforeDiscount = Math.round(Number(params.testsSubtotal) + visitFee);
+    rawTestsSubtotal = Math.round(Number(params.packagePrice) + extraCost);
+  } else if (params.grossTotal !== undefined && params.grossTotal > 0) {
+    rawTestsSubtotal = Math.max(0, Math.round(Number(params.grossTotal) - visitFee));
   } else {
-    const rawSub = Math.max(0, Number(params.subtotal) || 0);
-    if (visitFee > 0 && Math.abs(rawSub - discount - netAfterDiscount) <= 1) {
-      totalBeforeDiscount = Math.round(rawSub);
-    } else if (rawSub > 0) {
-      totalBeforeDiscount = Math.round(rawSub + visitFee);
-    } else {
-      totalBeforeDiscount = Math.round(netAfterDiscount + discount);
+    rawTestsSubtotal = Math.max(0, Math.round(Number(params.subtotal) || 0));
+  }
+
+  let testsAfterDiscount = Math.max(0, netAfterDiscount - visitFee);
+  if (rawTestsSubtotal > 0 && discount >= 0) {
+    const computedTestsAfterDiscount = Math.max(0, rawTestsSubtotal - discount);
+    if (Math.abs((computedTestsAfterDiscount + visitFee) - netAfterDiscount) <= 2 || netAfterDiscount === 0) {
+      testsAfterDiscount = computedTestsAfterDiscount;
     }
   }
-  if (totalBeforeDiscount < netAfterDiscount) {
-    totalBeforeDiscount = Math.round(netAfterDiscount + discount);
-  }
+  const finalTotal = Math.max(0, netAfterDiscount || (testsAfterDiscount + visitFee));
+  const paidNum = params.paidAmount !== undefined ? Math.max(0, Math.round(Number(params.paidAmount))) : undefined;
+  const remNum = params.remainingAmount !== undefined ? Math.max(0, Math.round(Number(params.remainingAmount))) : undefined;
 
   // 4. الشروط والاحتياطات الخاصة بكل تحليل
   const precautions = buildTestPrecautions(
@@ -225,6 +317,24 @@ export function formatBookingConfirmationWhatsAppMessage(params: {
     params.fastingHours || 0,
     params.isHomeVisit
   );
+
+  const financialLines: string[] = [];
+  if (rawTestsSubtotal > testsAfterDiscount) {
+    financialLines.push(`• إجمالي التحاليل قبل الخصم: *${rawTestsSubtotal} ج.م*`);
+  }
+  if (discount > 0) {
+    financialLines.push(`• الخصم المطبق${params.discountLabel ? ` (${params.discountLabel})` : ''}: *-${discount} ج.م*`);
+  }
+  financialLines.push(`• التحاليل بعد الخصم: *${testsAfterDiscount} ج.م*`);
+  financialLines.push(
+    params.isHomeVisit
+      ? `• رسوم الزيارة المنزلية: *${visitFee > 0 ? `${visitFee} ج.م` : 'مجانية (0 ج.م)'}*`
+      : `• رسوم الزيارة: *${visitFee > 0 ? `${visitFee} ج.م` : '0 ج.م (حضور بالفرع)'}*`
+  );
+  financialLines.push(`• *الإجمالي النهائي المطلوب:* *${finalTotal} ج.م*`);
+  if (paidNum !== undefined && paidNum > 0) {
+    financialLines.push(`• المدفوع: *${paidNum} ج.م*${remNum && remNum > 0 ? ` | المتبقي: *${remNum} ج.م*` : ' (مسدد بالكامل ✓)'}`);
+  }
 
   return `🔬 *${labTitle}*
 *أ.د. رامي مختار — استشاريو الباثولوجيا الإكلينيكية (طب قصر العيني)*
@@ -241,8 +351,7 @@ ${params.phone ? `• تليفون المريض: *${params.phone}*\n` : ''}${loc
 ${testsBlock.trimEnd()}
 
 💰 *البيان المالي:*
-• المبلغ الكلي: *${totalBeforeDiscount} ج.م*
-• المبلغ بعد الخصم: *${netAfterDiscount} ج.م*
+${financialLines.join('\n')}
 
 ⚠️ *الشروط والاحتياطات الخاصة بتحاليلك:*
 ${visitSpecificNote}

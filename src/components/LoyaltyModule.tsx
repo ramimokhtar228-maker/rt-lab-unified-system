@@ -282,12 +282,14 @@ export const LoyaltyModule: React.FC = () => {
       ? 'bg-gradient-to-br from-rose-950 via-red-950 to-purple-950 border-rose-400'
       : 'bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 border-amber-400';
 
-  const filteredProfiles = loyaltyProfiles.filter(p =>
-    p.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.phone.includes(searchTerm) ||
-    (p.cardNumber && p.cardNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    p.barcode.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProfiles = loyaltyProfiles
+    .filter(p =>
+      p.patientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      p.phone.includes(searchTerm) ||
+      (p.cardNumber && p.cardNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      p.barcode.toLowerCase().includes(searchTerm.toLowerCase())
+    )
+    .sort((a, b) => (a.patientName || '').localeCompare(b.patientName || '', 'ar', { sensitivity: 'base' }));
 
   // Open Edit Modal
   const handleOpenEditModal = () => {
