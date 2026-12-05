@@ -475,10 +475,13 @@ export interface DfiMetadata {
   methodType: DfiMethodType;
   assayTechnique?: string;
   referenceLab: DfiReferenceLab;
+  clinicalIndication?: string;
+  sampleSuitability?: 'Suitable' | 'Borderline' | 'Suboptimal';
   abstinenceDays?: string;
   liquefactionTime?: string;
   sampleVolume?: string;
   spermConcentration?: string;
+  spermViability?: string;
   totalMotility?: string;
   totalSpermAnalyzed?: number;
   largeHaloPercent?: number;
@@ -490,6 +493,7 @@ export interface DfiMetadata {
   highDfiPercent?: number;
   hdsPercent?: number;
   sdDfi?: number;
+  customSlideImage?: string;
 }
 
 export interface TestProfile {

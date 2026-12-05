@@ -784,9 +784,9 @@ export async function exportReportToPPTX(
     // 7B-2. DFI SVG Spectrum + Clinical Evaluation Badge
     if (isDfi && remainingH() > 0.9) {
       const dfiEval = extractDfiData(profile);
-      const dfiH = Math.min(remainingH() * 0.60, 1.75);
+      const dfiH = Math.min(remainingH() * 0.68, 2.25);
       const chartH = dfiH - 0.46;
-      const dfiPng = await svgMarkupToPngDataUrl(generateDfiSvgChart(dfiEval, 680, 185), 680, 185);
+      const dfiPng = await svgMarkupToPngDataUrl(generateDfiSvgChart(dfiEval, 680, 266), 680, 266);
       if (dfiPng) {
         slide.addImage({ data: dfiPng, x: MARGIN_X, y: cursorY, w: USABLE_W, h: chartH });
         cursorY += chartH + 0.04;

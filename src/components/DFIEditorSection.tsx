@@ -25,7 +25,10 @@ import {
   Sparkles,
   CheckCircle2,
   AlertTriangle,
-  Calculator
+  Calculator,
+  Upload,
+  Trash2,
+  ClipboardCheck
 } from 'lucide-react';
 
 interface DFIEditorSectionProps {
@@ -40,7 +43,7 @@ export const DFIEditorSection: React.FC<DFIEditorSectionProps> = ({
   onUpdateParameters
 }) => {
   const dfiEval = useMemo(() => extractDfiData(profile), [profile]);
-  const chartSvg = useMemo(() => generateDfiSvgChart(dfiEval, 680, 188), [dfiEval]);
+  const chartSvg = useMemo(() => generateDfiSvgChart(dfiEval, 680, 266), [dfiEval]);
 
   const convertBuiltToTestParams = (
     methodType: DfiMethodType,
@@ -258,6 +261,29 @@ export const DFIEditorSection: React.FC<DFIEditorSectionProps> = ({
     });
   };
 
+  const updateMetaField = (patch: Partial<NonNullable<TestProfile['dfiMeta']>>) => {
+    onUpdateProfile({
+      dfiMeta: {
+        methodType: dfiEval.methodType,
+        referenceLab: dfiEval.referenceLab,
+        ...(profile.dfiMeta || {}),
+        ...patch
+      }
+    });
+  };
+
+  const handleSlideImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        updateMetaField({ customSlideImage: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   return (
     <div className="space-y-4 my-4 bg-white rounded-2xl border border-indigo-200 shadow-sm p-4 sm:p-5" dir="rtl">
       {/* Header */}
@@ -378,6 +404,109 @@ export const DFIEditorSection: React.FC<DFIEditorSectionProps> = ({
             })}
           </div>
         </div>
+      </div>
+
+      {/* Clinical Details, Correlation & Optional Slide Snapshot */}
+      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+        <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+          <ClipboardCheck className="w-4 h-4 text-emerald-700" />
+          <span>بيانات الفحص التكميلية وصورة الشريحة (مطابقة لنماذج التقارير الدولية):</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+          <div className="lg:col-span-2">
+            <label className="block text-[10px] font-bold text-slate-500 mb-1">Clinical Indication (داعي الفحص)</label>
+            <input
+              type="text"
+              value={profile.dfiMeta?.clinicalIndication ?? dfiEval.clinicalIndication}
+              onChange={(e) => updateMetaField({ clinicalIndication: e.target.value })}
+              className="w-full text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              dir="ltr"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-slate-500 mb-1">Assay Sub-Technique</label>
+            <select
+              value={dfiEval.assayTechnique}
+              onChange={(e) => updateMetaField({ assayTechnique: e.target.value })}
+              className="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-slate-800 font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              dir="ltr"
+            >
+              {dfiEval.methodType === 'manual' ? (
+                <>
+                  <option value="Manual Sperm Chromatin Dispersion (SCD / Halosperm® Kit)">SCD / Halosperm® Microscopy</option>
+                  <option value="TUNEL Assay (Fluorescent Microscopy)">TUNEL Fluorescent Microscopy</option>
+                </>
+              ) : (
+                <>
+                  <option value="Automated SCSA® (Acridine Orange Flow Cytometry)">SCSA® Flow Cytometry</option>
+                  <option value="Automated TUNEL Flow Cytometry">TUNEL Flow Cytometry</option>
+                </>
+              )}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-slate-500 mb-1">Concentration (M/mL)</label>
+            <input
+              type="text"
+              placeholder="e.g. 42"
+              value={profile.dfiMeta?.spermConcentration ?? ''}
+              onChange={(e) => updateMetaField({ spermConcentration: e.target.value })}
+              className="w-full text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-800 font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              dir="ltr"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 mb-1">Viability (%)</label>
+              <input
+                type="text"
+                placeholder="e.g. 68"
+                value={profile.dfiMeta?.spermViability ?? ''}
+                onChange={(e) => updateMetaField({ spermViability: e.target.value })}
+                className="w-full text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-slate-800 font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                dir="ltr"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 mb-1">Suitability</label>
+              <select
+                value={dfiEval.sampleSuitability}
+                onChange={(e) => updateMetaField({ sampleSuitability: e.target.value as 'Suitable' | 'Borderline' | 'Suboptimal' })}
+                className="w-full text-[11px] bg-white border border-slate-200 rounded-lg px-1.5 py-1.5 text-slate-800 font-bold focus:outline-none"
+                dir="ltr"
+              >
+                <option value="Suitable">Suitable</option>
+                <option value="Borderline">Borderline</option>
+                <option value="Suboptimal">Suboptimal</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {dfiEval.methodType === 'manual' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+            <div className="text-[11px] text-slate-600">
+              صورة الميكروسكوب / الشريحة (اختياري — في حال عدم الرفع يظهر مخطط مجهري توضيحي تلقائي في التقرير):
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:border-indigo-400 text-[11px] font-bold text-slate-700 cursor-pointer">
+                <Upload className="w-3.5 h-3.5 text-indigo-600" />
+                <span>{dfiEval.customSlideImage ? 'تغيير صورة الشريحة' : 'رفع صورة شريحة ميكروسكوب'}</span>
+                <input type="file" accept="image/*" onChange={handleSlideImageUpload} className="hidden" />
+              </label>
+              {dfiEval.customSlideImage && (
+                <button
+                  type="button"
+                  onClick={() => updateMetaField({ customSlideImage: undefined })}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>حذف الصورة</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Live Evaluation Banner & Quick Presets */}

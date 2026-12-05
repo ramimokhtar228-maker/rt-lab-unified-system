@@ -2343,7 +2343,7 @@ function pageHtml(report: LabReport, profile: TestProfile, idx: number, total: n
   let dfiBlockHtml = '';
   if (isDfi) {
     const dfiEval = extractDfiData(profile);
-    const dfiSvg = generateDfiSvgChart(dfiEval, 680, 185);
+    const dfiSvg = generateDfiSvgChart(dfiEval, 680, 266);
     const dfiProtocolHtml = generateDfiProtocolHtml(dfiEval);
     dfiBlockHtml = `
       <div class="rt-dfi-wrapper avoid-break-inside" style="margin-top: 2.5mm; margin-bottom: 2mm; page-break-inside: avoid; break-inside: avoid;">
@@ -2389,7 +2389,7 @@ function pageHtml(report: LabReport, profile: TestProfile, idx: number, total: n
     (profileDashboardHtml ? 4 : 0) +
     (film ? 2 : 0) +
     (ogttBlockHtml ? 5 : 0) +
-    (dfiBlockHtml ? 5 : 0) +
+    (dfiBlockHtml ? 7 : 0) +
     (atlasHtml ? 3 : 0) +
     (recommendationsHtml ? 2 : 0) +
     (allInterpretations.length + allComments.length) * 2 +
