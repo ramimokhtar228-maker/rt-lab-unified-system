@@ -5,6 +5,7 @@ export { INITIAL_LOYALTY_PROFILES, TIER_BENEFITS } from "./loyaltyData";
 
 import { CatalogProfileTemplate, LabStaffSignatures, StaffOptionItem } from '../types/lab';
 import { OGTT_CATALOG_TEMPLATE } from '../utils/ogttEngine';
+import { DFI_CATALOG_TEMPLATE, DFI_MANUAL_CATALOG_TEMPLATE, DFI_AUTO_CATALOG_TEMPLATE } from '../utils/dfiEngine';
 
 export const DEFAULT_STAFF: LabStaffSignatures = {
   labChemist: "د/ رحاب علي",
@@ -107,6 +108,11 @@ export const COMMON_INTERPRETATIONS: { [key: string]: string[] } = {
     'Oligoasthenoteratozoospermia (OAT): Subnormal concentration, progressive motility, and normal morphology.',
     'Asthenozoospermia: Reduced progressive motility (< 32% PR). Repeat analysis after 3 weeks advised.',
     'Azoospermia: No spermatozoa identified in neat and centrifuged pellet. Centrifugation protocol confirmed.'
+  ],
+  DFI: [
+    'Optimal Sperm DNA Integrity (DFI < 15%): High fertility potential per LifeLabs / Cleveland Clinic / Mayo Clinic criteria.',
+    'Moderate / Borderline Sperm DNA Fragmentation (DFI 15% - 25%): Oxidative stress evaluation, antioxidant therapy, and varicocele screening advised.',
+    'High / Abnormal Sperm DNA Fragmentation (DFI >= 30%): Reduced natural & IUI fertility potential; increased miscarriage risk. Andrology consult & advanced sperm selection (MACS / PICSI / Microfluidic) recommended for ART/ICSI.'
   ],
   CULTURE: [
     'Significant bacterial growth (> 100,000 CFU/mL). Sensitive antimicrobial options indicated in susceptibility chart.',
@@ -718,6 +724,9 @@ export const LAB_CATALOG: CatalogProfileTemplate[] = [
       }
     ]
   },
+  DFI_CATALOG_TEMPLATE,
+  DFI_MANUAL_CATALOG_TEMPLATE,
+  DFI_AUTO_CATALOG_TEMPLATE,
   {
     "code": "CULTURE",
     "titleEn": "Culture & Antimicrobial Susceptibility (C&S)",

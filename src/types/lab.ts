@@ -468,6 +468,30 @@ export interface DiseaseIllustration {
   differentialDiagnosis?: string;
 }
 
+export type DfiMethodType = 'manual' | 'automated';
+export type DfiReferenceLab = 'lifelabs' | 'cleveland' | 'mayoclinic';
+
+export interface DfiMetadata {
+  methodType: DfiMethodType;
+  assayTechnique?: string;
+  referenceLab: DfiReferenceLab;
+  abstinenceDays?: string;
+  liquefactionTime?: string;
+  sampleVolume?: string;
+  spermConcentration?: string;
+  totalMotility?: string;
+  totalSpermAnalyzed?: number;
+  largeHaloPercent?: number;
+  mediumHaloPercent?: number;
+  smallHaloPercent?: number;
+  noHaloPercent?: number;
+  degradedPercent?: number;
+  moderateDfiPercent?: number;
+  highDfiPercent?: number;
+  hdsPercent?: number;
+  sdDfi?: number;
+}
+
 export interface TestProfile {
   id: string;
   profileCode: string;
@@ -490,6 +514,7 @@ export interface TestProfile {
     reticulocytesPercent?: string;
     differentialSummary?: string;
   };
+  dfiMeta?: DfiMetadata;
 }
 
 export type StaffOptionRole = 'chemist' | 'verifier' | 'consultant' | 'phlebotomist' | 'visit_coordinator' | 'custom';

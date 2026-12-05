@@ -46,8 +46,9 @@ export function generateBookingWhatsAppMessage(params: {
   netAmount: number;
   paymentMethod: string;
 }): string {
-  const testsList = params.tests
-    .map(t => `• ${formatTestAbbreviation(t)}`)
+  const uniqueTests = Array.from(new Set(params.tests.map(t => formatTestAbbreviation(t)).filter(Boolean)));
+  const testsList = uniqueTests
+    .map(abbr => `• *${abbr}*`)
     .join('\n');
 
   const visitFee = params.isHomeVisit ? Math.max(0, Math.round(Number(params.visitFee) || 0)) : 0;
@@ -77,7 +78,7 @@ ${intro}
 • *الساعة المحددة:* ${params.time}
 ${loc}
 
-🧪 *التحاليل المطلوبة (الاختصارات):*
+🧪 *التحاليل المطلوبة (اختصار التحليل):*
 ${testsList}
 
 💰 *البيان المالي:*${rawTestsSubtotal > testsAfterDiscount ? `\n• *إجمالي التحاليل قبل الخصم:* *${rawTestsSubtotal} ج.م*` : ''}${discount > 0 ? `\n• *الخصم المطبق:* *-${discount} ج.م*` : ''}

@@ -5,6 +5,7 @@ import { DEFAULT_STAFF } from '../data/labCatalog';
 import { DISEASE_ILLUSTRATIONS } from '../data/diseaseIllustrations';
 import { isOgttProfile, extractOgttData, generateOgttSvgChart, generateOgttProtocolHtml } from './ogttEngine';
 import { isCBCProfile, extractCBCData, generateCbcRbcSvgChart, generateCbcPltSvgChart } from './cbcEngine';
+import { isDfiProfile, extractDfiData, generateDfiSvgChart, generateDfiProtocolHtml } from './dfiEngine';
 import { resolveHandwrittenSignatureSrc } from '../assets/signatureImages';
 import { buildInvoiceMarkup } from './invoiceExporter';
 import { buildReportInvoicePayload, type ReportRenderOptions } from './reportInvoiceBuilder';
@@ -2171,6 +2172,9 @@ export function renderProfileDiagnosticChartHtml(profile: TestProfile, patient: 
   if (isVitaminProfile(profile)) {
     return renderVitaminsVisualsHtml(profile.parameters);
   }
+  if (isDfiProfile(profile)) {
+    return '';
+  }
   return renderGenericProfileDistributionChart(profile);
 }
 
@@ -2334,6 +2338,43 @@ function pageHtml(report: LabReport, profile: TestProfile, idx: number, total: n
     `;
   }
 
+  // Sperm DNA Fragmentation Index (DFI — Manual SCD & Automated SCSA · LifeLabs / Cleveland Clinic / Mayo Clinic)
+  const isDfi = isDfiProfile(profile);
+  let dfiBlockHtml = '';
+  if (isDfi) {
+    const dfiEval = extractDfiData(profile);
+    const dfiSvg = generateDfiSvgChart(dfiEval, 680, 185);
+    const dfiProtocolHtml = generateDfiProtocolHtml(dfiEval);
+    dfiBlockHtml = `
+      <div class="rt-dfi-wrapper avoid-break-inside" style="margin-top: 2.5mm; margin-bottom: 2mm; page-break-inside: avoid; break-inside: avoid;">
+        ${dfiProtocolHtml}
+
+        <div style="margin-top: 2mm; margin-bottom: 2mm;">
+          ${dfiSvg}
+        </div>
+
+        <div style="background: ${dfiEval.badgeBg}; border: 1.5px solid ${dfiEval.statusColor}44; border-radius: 6px; padding: 2.5mm 3.5mm; display: flex; align-items: center; justify-content: space-between; gap: 4mm;">
+          <div style="flex: 1;">
+            <div style="font-weight: 800; font-size: 9.5px; color: ${dfiEval.statusColor}; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <span>🧬 DFI DIAGNOSTIC INTERPRETATION (${esc(dfiEval.labSpec.shortName)}):</span>
+              <span style="background: ${dfiEval.statusColor}; color: #ffffff; padding: 1.5px 6.5px; border-radius: 3px; font-size: 8.5px; font-weight: 800;">
+                ${esc(dfiEval.tierLabelEn)}
+              </span>
+            </div>
+            <div style="font-size: 8px; color: #1e293b; margin-top: 1mm; line-height: 1.45;">
+              ${esc(dfiEval.clinicalSummaryEn)}
+            </div>
+          </div>
+          <div style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 8.5px; flex-shrink: 0; color: #0f172a; border-left: 1px solid ${dfiEval.statusColor}33; padding-left: 3mm;">
+            <div>DFI: <b style="color: ${dfiEval.statusColor};">${dfiEval.dfiPercent !== null ? `${dfiEval.dfiPercent.toFixed(1)}%` : '—'}</b></div>
+            <div>Intact DNA: <b>${dfiEval.intactPercent !== null ? `${dfiEval.intactPercent.toFixed(1)}%` : '—'}</b></div>
+            ${dfiEval.hdsPercent !== null ? `<div>HDS: <b>${dfiEval.hdsPercent.toFixed(1)}%</b></div>` : `<div>Cells: <b>${dfiEval.totalAnalyzed || 500}</b></div>`}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   // Diagnostic Visual Dashboard (CBC, Lipid, Liver, Kidney, Diabetes, Thyroid, Electrolytes, Coagulation, Cardiac, Iron, Vitamins, or Generic Distribution Chart)
   const profileDashboardHtml = showVisualChart
     ? renderProfileDiagnosticChartHtml(profile, p)
@@ -2348,6 +2389,7 @@ function pageHtml(report: LabReport, profile: TestProfile, idx: number, total: n
     (profileDashboardHtml ? 4 : 0) +
     (film ? 2 : 0) +
     (ogttBlockHtml ? 5 : 0) +
+    (dfiBlockHtml ? 5 : 0) +
     (atlasHtml ? 3 : 0) +
     (recommendationsHtml ? 2 : 0) +
     (allInterpretations.length + allComments.length) * 2 +
@@ -2421,6 +2463,7 @@ function pageHtml(report: LabReport, profile: TestProfile, idx: number, total: n
     ${profileDashboardHtml}
     ${film}
     ${ogttBlockHtml}
+    ${dfiBlockHtml}
 
     ${interpretationsHtml}
     ${commentsHtml}

@@ -7,6 +7,7 @@ import { DISEASE_ILLUSTRATIONS } from '../data/diseaseIllustrations';
 import { resolveHandwrittenSignatureSrc } from '../assets/signatureImages';
 import { isOgttProfile, extractOgttData, generateOgttSvgChart } from './ogttEngine';
 import { isCBCProfile, extractCBCData, generateCbcRbcSvgChart, generateCbcPltSvgChart } from './cbcEngine';
+import { isDfiProfile, extractDfiData, generateDfiSvgChart } from './dfiEngine';
 import {
   BRAND,
   cleanInvestigationName,
@@ -554,14 +555,16 @@ export async function exportReportToPPTX(
       (profile.selectedIllustrationId ? DISEASE_ILLUSTRATIONS.find(d => d.id === profile.selectedIllustrationId) : undefined);
     const recommendedTests = (profile.recommendedTests || []).filter(t => Boolean(t && t.trim()));
     const isOgtt = isOgttProfile(profile);
+    const isDfi = isDfiProfile(profile);
     const isCbc = isCBCProfile(profile) && showVisualChart;
-    const profileHighlights = !isCbc && !isOgtt && showVisualChart ? getProfileSummaryHighlights(profile) : [];
+    const profileHighlights = !isCbc && !isOgtt && !isDfi && showVisualChart ? getProfileSummaryHighlights(profile) : [];
 
     // Estimate height requirements for table & extras
     const paramList = profile.parameters || [];
     const totalRefLines = paramList.reduce((acc, pm) => acc + Math.max(1, formatReferenceDisplay(pm).split('\n').length), 0);
     const extraBlocksCount =
       (isOgtt ? 1 : 0) +
+      (isDfi ? 1 : 0) +
       (isCbc ? 1 : 0) +
       (profileHighlights.length > 0 ? 1 : 0) +
       (bf ? 1 : 0) +
@@ -577,6 +580,7 @@ export async function exportReportToPPTX(
     // Budget height for bottom extras vs table
     const estExtrasH =
       (isOgtt ? 1.85 : 0) +
+      (isDfi ? 1.75 : 0) +
       (isCbc ? 1.55 : 0) +
       (profileHighlights.length > 0 ? 0.65 : 0) +
       (bf ? 0.68 : 0) +
@@ -775,6 +779,36 @@ export async function exportReportToPPTX(
         { x: MARGIN_X + 5.5, y: cursorY + 0.03, w: 1.8, h: 0.36, fontSize: 6.6, bold: true, color: '334155', fontFace: FONT_MONO, align: 'right', valign: 'middle', margin: 0 }
       );
       cursorY += 0.46;
+    }
+
+    // 7B-2. DFI SVG Spectrum + Clinical Evaluation Badge
+    if (isDfi && remainingH() > 0.9) {
+      const dfiEval = extractDfiData(profile);
+      const dfiH = Math.min(remainingH() * 0.60, 1.75);
+      const chartH = dfiH - 0.46;
+      const dfiPng = await svgMarkupToPngDataUrl(generateDfiSvgChart(dfiEval, 680, 185), 680, 185);
+      if (dfiPng) {
+        slide.addImage({ data: dfiPng, x: MARGIN_X, y: cursorY, w: USABLE_W, h: chartH });
+        cursorY += chartH + 0.04;
+      }
+      slide.addShape(pptx.ShapeType.roundRect, {
+        x: MARGIN_X, y: cursorY, w: USABLE_W, h: 0.40,
+        fill: { color: dfiEval.badgeBg.replace('#', '') || SOFT },
+        line: { color: dfiEval.statusColor.replace('#', '') || BLUE, width: 0.8 },
+        rectRadius: 0.05
+      });
+      slide.addText(
+        [
+          { text: `DFI ASSESSMENT (${dfiEval.labSpec.shortName} · ${dfiEval.methodType.toUpperCase()}): ${dfiEval.tierLabelEn}\n`, options: { bold: true, fontSize: 7.4, color: dfiEval.statusColor.replace('#', '') || BLUE } },
+          { text: latin(dfiEval.clinicalSummaryEn), options: { fontSize: 6.6, color: INK } }
+        ],
+        { x: MARGIN_X + 0.1, y: cursorY + 0.03, w: 5.4, h: 0.34, fontFace: FONT_EN, margin: 0, valign: 'middle' }
+      );
+      slide.addText(
+        `DFI: ${dfiEval.dfiPercent !== null ? `${dfiEval.dfiPercent.toFixed(1)}%` : '—'}\nIntact: ${dfiEval.intactPercent !== null ? `${dfiEval.intactPercent.toFixed(1)}%` : '—'}${dfiEval.hdsPercent !== null ? `\nHDS: ${dfiEval.hdsPercent.toFixed(1)}%` : ''}`,
+        { x: MARGIN_X + 5.6, y: cursorY + 0.03, w: 1.7, h: 0.34, fontSize: 6.6, bold: true, color: '334155', fontFace: FONT_MONO, align: 'right', valign: 'middle', margin: 0 }
+      );
+      cursorY += 0.44;
     }
 
     // 7C. Compact Profile Diagnostic Summary Cards (Lipid / Liver / Kidney / Diabetes / Thyroid)

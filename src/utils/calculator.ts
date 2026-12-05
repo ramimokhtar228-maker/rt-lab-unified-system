@@ -833,6 +833,37 @@ export function runAutomaticCalculations(
     }
   }
 
+  // ==========================================
+  // 9. SPERM DNA FRAGMENTATION INDEX (DFI)
+  // ==========================================
+  const smallHalo = getVal(paramsCopy, ['small halo']);
+  const noHalo = getVal(paramsCopy, ['without halo', 'no halo', 'absent halo']);
+  const degradedHalo = getVal(paramsCopy, ['degraded', 'ghost']);
+  const modDfi = getVal(paramsCopy, ['moderate dfi']);
+  const highDfiPop = getVal(paramsCopy, ['high dfi population']);
+
+  let computedDfi: number | null = null;
+  if (smallHalo !== null || noHalo !== null || degradedHalo !== null) {
+    computedDfi = Number(((smallHalo || 0) + (noHalo || 0) + (degradedHalo || 0)).toFixed(1));
+    if (setVal(paramsCopy, ['dna fragmentation index'], computedDfi, 'Calculated: Small Halo% + Without Halo% + Degraded%', patientContext?.profileCode)) {
+      applied.push(`DFI (${computedDfi}%)`);
+    }
+  } else if (modDfi !== null || highDfiPop !== null) {
+    computedDfi = Number(((modDfi || 0) + (highDfiPop || 0)).toFixed(1));
+    if (setVal(paramsCopy, ['dna fragmentation index'], computedDfi, 'Calculated: Moderate DFI% + High DFI%', patientContext?.profileCode)) {
+      applied.push(`DFI (${computedDfi}%)`);
+    }
+  } else {
+    computedDfi = getVal(paramsCopy, ['dna fragmentation index']);
+  }
+
+  if (computedDfi !== null) {
+    const intactCalc = Number(Math.max(0, 100 - computedDfi).toFixed(1));
+    if (setVal(paramsCopy, ['intact sperm dna', 'intact double-stranded dna'], intactCalc, 'Calculated: 100% - DFI%', patientContext?.profileCode)) {
+      applied.push(`Intact DNA (${intactCalc}%)`);
+    }
+  }
+
   return { updatedParams: paramsCopy, calculationsApplied: applied };
 }
 

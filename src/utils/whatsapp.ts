@@ -63,6 +63,7 @@ export function buildTestPrecautions(
     { pattern: /براز|stool|parasite/i, tips: ['تحليل البراز: عينة طازجة في حاوية معقمة نظيفة وجافة دون اختلاط بالماء'] },
     { pattern: /حمل|pregnancy|hcg|beta/i, tips: ['تحليل الحمل: لا يشترط الصيام ويمكن إجراؤه في أي وقت'] },
     { pattern: /\bpsa\b|prostate/i, tips: ['تحليل PSA للبروستاتا: الامتناع عن الجماع والقسطرة وركوب الدراجات ٤٨ ساعة قبل السحب'] },
+    { pattern: /dfi|dna\s*fragment|تكسير.*حمض|تفتت.*حمض|halosperm|scsa/i, tips: ['تحليل تكسير الحمض النووي للحيوانات المنوية (DFI): الامتناع عن القذف لمدة ٢–٥ أيام فقط قبل العينة، وتجنب الحرارة المرتفعة والتدخين وتوصيل العينة للمعمل خلال ٣٠ دقيقة'] },
     { pattern: /سائل منوي|semen|sperm/i, tips: ['تحليل السائل المنوي: الامتناع ٣–٥ أيام قبل سحب العينة وتسليمها بالمعمل خلال ٢٠ دقيقة'] }
   ];
   rules.forEach(rule => { if (rule.pattern.test(haystack)) add(...rule.tips); });
@@ -85,92 +86,147 @@ export function buildTestPrecautions(
 }
 
 const ABBREVIATION_RULES: { pattern: RegExp; abbr: string }[] = [
-  { pattern: /\bcbc\b|صورة دم|دم كاملة/i, abbr: 'CBC' },
+  { pattern: /dfi_auto|automated.*scsa|scsa.*flow|dfi.*automated|تكسير.*آلي/i, abbr: 'DFI (Automated)' },
+  { pattern: /dfi_manual|manual.*scd|halosperm|dfi.*manual|تكسير.*يدوي/i, abbr: 'DFI (Manual)' },
+  { pattern: /\bdfi\b|\bsdfi\b|dna\s*fragment|fragmentation index|تكسير.*حمض|تفتت.*حمض|تجزؤ.*حمض/i, abbr: 'DFI' },
+  { pattern: /\bcbc\b|complete blood count|صورة دم|دم كاملة/i, abbr: 'CBC' },
   { pattern: /\bhba1c\b|سكر تراكمي|glycated/i, abbr: 'HbA1c' },
   { pattern: /\bfbs\b|سكر صائم|fasting (blood )?(glucose|sugar)/i, abbr: 'FBS' },
   { pattern: /\bppbs\b|\b2hpp\b|فاطر|بعد الأكل|postprandial/i, abbr: '2h-PPBS' },
   { pattern: /\brbs\b|سكر عشوائي|random (blood )?(glucose|sugar)/i, abbr: 'RBS' },
-  { pattern: /\bogtt\b|منحنى سكر/i, abbr: 'OGTT' },
-  { pattern: /\bhoma.?ir\b|مقاومة انسولين/i, abbr: 'HOMA-IR' },
+  { pattern: /\bogtt\b|منحنى سكر|glucose tolerance/i, abbr: 'OGTT' },
+  { pattern: /\bhoma.?ir\b|مقاومة انسولين|insulin resistance/i, abbr: 'HOMA-IR' },
+  { pattern: /fasting insulin|serum insulin|أنسولين/i, abbr: 'Insulin' },
+  { pattern: /c.?peptide/i, abbr: 'C-Peptide' },
   { pattern: /lipid profile|صورة دهون/i, abbr: 'Lipid Profile' },
   { pattern: /\btg\b|triglycer|دهون ثلاثية/i, abbr: 'TG' },
   { pattern: /total cholesterol|كوليسترول كلي/i, abbr: 'Chol' },
   { pattern: /\bhdl\b/i, abbr: 'HDL-C' },
   { pattern: /\bldl\b/i, abbr: 'LDL-C' },
   { pattern: /liver function|\blft\b|وظائف كبد/i, abbr: 'LFT' },
-  { pattern: /\bsgpt\b|\balt\b/i, abbr: 'ALT (SGPT)' },
-  { pattern: /\bsgot\b|\bast\b/i, abbr: 'AST (SGOT)' },
+  { pattern: /\bsgpt\b|\balt\b/i, abbr: 'ALT' },
+  { pattern: /\bsgot\b|\bast\b/i, abbr: 'AST' },
   { pattern: /\balp\b|alkaline phosphatase/i, abbr: 'ALP' },
   { pattern: /\bggt\b/i, abbr: 'GGT' },
   { pattern: /bilirubin|صفراء/i, abbr: 'Bilirubin (T/D)' },
-  { pattern: /kidney function|\bkft\b|وظائف كلى/i, abbr: 'KFT' },
+  { pattern: /albumin.*creatinine|\bacr\b|microalbumin/i, abbr: 'ACR' },
+  { pattern: /kidney function|\bkft\b|\brft\b|renal.*function|وظائف كلى/i, abbr: 'KFT' },
   { pattern: /creatinine|كرياتينين/i, abbr: 'Creat' },
-  { pattern: /\burea\b|بولينا/i, abbr: 'Urea' },
+  { pattern: /\burea\b|\bbun\b|بولينا/i, abbr: 'Urea / BUN' },
   { pattern: /uric acid|حمض البوليك|نقرس/i, abbr: 'Uric Acid' },
-  { pattern: /thyroid profile|غدة درقية/i, abbr: 'Thyroid Profile' },
+  { pattern: /thyroid profile|\btft\b|thyroid.*panel|غدة درقية/i, abbr: 'TFT (TSH/FT3/FT4)' },
   { pattern: /\btsh\b/i, abbr: 'TSH' },
   { pattern: /\bft3\b|free t3/i, abbr: 'FT3' },
   { pattern: /\bft4\b|free t4/i, abbr: 'FT4' },
   { pattern: /\bt3\b/i, abbr: 'T3' },
   { pattern: /\bt4\b/i, abbr: 'T4' },
+  { pattern: /\bpth\b|parathyroid/i, abbr: 'PTH' },
   { pattern: /\besr\b|سرعة ترسيب/i, abbr: 'ESR' },
   { pattern: /hs.?crp/i, abbr: 'hs-CRP' },
   { pattern: /\bcrp\b/i, abbr: 'CRP' },
-  { pattern: /pt\s*\/?\s*inr|\binr\b|سيولة/i, abbr: 'PT / INR' },
+  { pattern: /pt\s*\/?\s*inr|\binr\b|prothrombin|سيولة/i, abbr: 'PT / INR' },
   { pattern: /\baptt\b|\bptt\b/i, abbr: 'APTT' },
   { pattern: /d.?dimer/i, abbr: 'D-Dimer' },
   { pattern: /ferritin|مخزون حديد/i, abbr: 'Ferritin' },
   { pattern: /serum iron|\biron\b|حديد/i, abbr: 'Fe (Iron)' },
   { pattern: /\btibc\b/i, abbr: 'TIBC' },
-  { pattern: /vitamin d|vit\.?\s*d|فيتامين د/i, abbr: 'Vit D (25-OH)' },
-  { pattern: /vitamin b12|vit\.?\s*b12|فيتامين ب12/i, abbr: 'Vit B12' },
+  { pattern: /vitamin d|vit\.?\s*d|25-oh|فيتامين د/i, abbr: 'Vit D' },
+  { pattern: /vitamin b12|vit\.?\s*b12|cobalamin|فيتامين ب12/i, abbr: 'Vit B12' },
+  { pattern: /folate|folic/i, abbr: 'Folate (B9)' },
   { pattern: /calcium|\bca\b|كالسيوم/i, abbr: 'Ca' },
-  { pattern: /magnesium|\bmg\b/i, abbr: 'Mg' },
+  { pattern: /magnesium|\bmg\b|ماغنسيوم/i, abbr: 'Mg' },
+  { pattern: /zinc|\bzn\b|زنك/i, abbr: 'Zn' },
   { pattern: /electrolytes|أملاح دم/i, abbr: 'Na / K / Cl' },
-  { pattern: /urine analysis|تحليل بول/i, abbr: 'Urine Analysis' },
-  { pattern: /stool analysis|تحليل براز/i, abbr: 'Stool Analysis' },
+  { pattern: /urine.*culture|مزرعة بول/i, abbr: 'Urine C&S' },
+  { pattern: /stool.*culture|مزرعة براز/i, abbr: 'Stool C&S' },
+  { pattern: /culture|مزرعة/i, abbr: 'Culture & Sens.' },
+  { pattern: /urine analysis|urinalysis|تحليل بول/i, abbr: 'Urine' },
+  { pattern: /stool analysis|تحليل براز/i, abbr: 'Stool' },
+  { pattern: /calprotectin/i, abbr: 'Calprotectin' },
+  { pattern: /occult blood|ifobt/i, abbr: 'FOBT' },
   { pattern: /h\.?\s*pylori.*(stool|ag)|جرثومة المعدة بالبراز/i, abbr: 'H. Pylori Ag' },
+  { pattern: /hbv.*dna|viral load/i, abbr: 'HBV DNA PCR' },
   { pattern: /hbsag|فيروس ب/i, abbr: 'HBsAg' },
   { pattern: /hcv|فيروس سي/i, abbr: 'HCV Ab' },
   { pattern: /\bhiv\b/i, abbr: 'HIV 1/2' },
+  { pattern: /free psa/i, abbr: 'Free PSA' },
   { pattern: /total psa|\bpsa\b|بروستاتا/i, abbr: 'Total PSA' },
+  { pattern: /\bafp\b|alpha.?fetoprotein/i, abbr: 'AFP' },
+  { pattern: /\bcea\b|carcinoembryonic/i, abbr: 'CEA' },
+  { pattern: /ca\s*125/i, abbr: 'CA-125' },
+  { pattern: /ca\s*19.?9/i, abbr: 'CA 19-9' },
+  { pattern: /ca\s*15.?3/i, abbr: 'CA 15-3' },
   { pattern: /beta.?hcg|\bhcg\b|حمل رقمي/i, abbr: 'β-hCG' },
   { pattern: /prolactin|هرمون اللبن/i, abbr: 'PRL' },
   { pattern: /\bfsh\b/i, abbr: 'FSH' },
   { pattern: /\blh\b/i, abbr: 'LH' },
   { pattern: /estradiol|\be2\b/i, abbr: 'E2' },
+  { pattern: /progesterone/i, abbr: 'Progesterone' },
+  { pattern: /free testosterone/i, abbr: 'Free Testo' },
   { pattern: /testosterone|تستوستيرون/i, abbr: 'Testosterone' },
+  { pattern: /dhea.?s/i, abbr: 'DHEA-S' },
   { pattern: /cortisol|كورتيزول/i, abbr: 'Cortisol' },
   { pattern: /\bamh\b|مخزون مبيض/i, abbr: 'AMH' },
-  { pattern: /semen|سائل منوي/i, abbr: 'Semen Analysis' },
+  { pattern: /semen|سائل منوي/i, abbr: 'Semen' },
   { pattern: /troponin i/i, abbr: 'cTnI' },
   { pattern: /troponin t/i, abbr: 'cTnT' },
   { pattern: /ck.?mb/i, abbr: 'CK-MB' },
   { pattern: /\bcpk\b|\bck\b/i, abbr: 'CPK' },
   { pattern: /\basot\b|ميكروب سبحي/i, abbr: 'ASOT' },
   { pattern: /rheumatoid factor|\brf\b|روماتويد/i, abbr: 'RF' },
-  { pattern: /\bana\b/i, abbr: 'ANA' }
+  { pattern: /anti.?ccp/i, abbr: 'Anti-CCP' },
+  { pattern: /anti.?dsdna/i, abbr: 'Anti-dsDNA' },
+  { pattern: /\bana\b|antinuclear/i, abbr: 'ANA' },
+  { pattern: /\bg6pd\b/i, abbr: 'G6PD' },
+  { pattern: /reticulocyte/i, abbr: 'Retics' }
 ];
 
 export function formatTestAbbreviation(t: { nameAr?: string; nameEn?: string; code?: string }): string {
   const code = (t.code || '').trim();
   const en = (t.nameEn || '').trim();
   const ar = (t.nameAr || '').trim();
-  const genericCodes = new Set(['TEST', 'INDIVIDUAL', 'PROFILE', 'LAB', 'PKG', 'CUSTOM', '']);
-  if (code && !genericCodes.has(code.toUpperCase()) && code.length <= 16) {
-    return code.toUpperCase();
-  }
   const combined = `${en} ${ar} ${code}`.trim();
+
+  // 1. Check comprehensive clinical abbreviation dictionary FIRST
   for (const rule of ABBREVIATION_RULES) {
     if (rule.pattern.test(combined)) {
       return rule.abbr;
     }
   }
-  if (en && en.length <= 24) return en;
+
+  // 2. Clean short medical code (ignore internal IDs like IND_*, PROF_*, TEST_*, or underscored slugs)
+  const genericCodes = new Set(['TEST', 'INDIVIDUAL', 'PROFILE', 'LAB', 'PKG', 'CUSTOM', '']);
+  if (
+    code &&
+    !genericCodes.has(code.toUpperCase()) &&
+    !/^(IND|PROF|TEST|LAB|PKG)[-_]/i.test(code) &&
+    !code.includes('_') &&
+    code.length <= 12
+  ) {
+    return code.toUpperCase();
+  }
+
+  // 3. Extract parenthesized medical acronym from English name e.g. "Anti-Müllerian Hormone (AMH)" -> "AMH"
+  const parenMatch = en.match(/\(([A-Za-z0-9\-\/+\s]{2,14})\)/);
+  if (parenMatch && parenMatch[1]) {
+    const inner = parenMatch[1].trim();
+    if (!/^(serum|plasma|blood|urine|stool|whole|total|manual|auto)$/i.test(inner)) {
+      return inner;
+    }
+  }
+
+  if (en && en.length <= 20) return en;
   if (en) {
     const words = en.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
-    if (words.length >= 2) return words.map(w => w[0]?.toUpperCase() || '').join('').slice(0, 6) + ` (${en.slice(0, 20)})`;
-    return en.slice(0, 24);
+    if (words.length >= 2) {
+      const initials = words
+        .filter(w => !/^(of|and|in|the|for|with|total|serum|blood)$/i.test(w))
+        .map(w => w[0]?.toUpperCase() || '')
+        .join('')
+        .slice(0, 6);
+      if (initials.length >= 2) return initials;
+    }
+    return en.slice(0, 20);
   }
   return ar || 'LAB';
 }
@@ -233,22 +289,24 @@ export function formatBookingConfirmationWhatsAppMessage(params: {
 
   if (params.packageName) {
     testsBlock += `• *باقة:* ${params.packageName}\n`;
+    if (params.testsDetails && params.testsDetails.length > 0) {
+      const included = uniqueAbbrevs(params.testsDetails).join(' · ');
+      testsBlock += `• *اختصارات تحاليل الباقة:* ${included}\n`;
+    }
     if (params.extraTestsDetails && params.extraTestsDetails.length > 0) {
       const extras = uniqueAbbrevs(params.extraTestsDetails).join(' · ');
-      testsBlock += `• *تحاليل إضافية:* ${extras}\n`;
-    } else if (params.testsDetails && params.testsDetails.length > 0) {
-      const included = uniqueAbbrevs(params.testsDetails).join(' · ');
-      testsBlock += `• *الاختصارات:* ${included}\n`;
+      testsBlock += `• *اختصارات تحاليل إضافية:* ${extras}\n`;
     }
   } else if (params.testsDetails && params.testsDetails.length > 0) {
     const abbrevs = uniqueAbbrevs(params.testsDetails);
-    testsBlock += abbrevs.map(a => `• ${a}`).join('\n') + '\n';
+    testsBlock += abbrevs.map(a => `• *${a}*`).join('\n') + '\n';
   } else if (params.testsList) {
-    const cleanedLines = params.testsList
-      .split('\n')
-      .map(l => l.replace(/\(?\d[\d.,]*\s*(?:ج\.?م|EGP)\)?/gi, '').trim())
+    const parsedItems = params.testsList
+      .split(/[\n,،+|·]+/)
+      .map(l => l.replace(/\(?\d[\d.,]*\s*(?:ج\.?م|EGP)\)?/gi, '').replace(/^•\s*/, '').trim())
       .filter(Boolean);
-    testsBlock += cleanedLines.map(l => (l.startsWith('•') ? l : `• ${l}`)).join('\n') + '\n';
+    const abbrevs = uniqueAbbrevs(parsedItems.map(item => ({ nameEn: item, nameAr: item })));
+    testsBlock += (abbrevs.length > 0 ? abbrevs : parsedItems).map(a => `• *${a}*`).join('\n') + '\n';
   } else {
     testsBlock += '• فحوصات مخبرية شاملة\n';
   }
@@ -347,7 +405,7 @@ ${detailsHeading}
 • الموعد: *${params.date}* — الساعة *${params.time}*
 ${params.phone ? `• تليفون المريض: *${params.phone}*\n` : ''}${locBlock}
 
-🧪 *التحاليل المطلوبة (الاختصارات):*
+🧪 *التحاليل المطلوبة (اختصار التحليل):*
 ${testsBlock.trimEnd()}
 
 💰 *البيان المالي:*

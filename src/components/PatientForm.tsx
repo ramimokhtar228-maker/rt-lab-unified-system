@@ -39,7 +39,7 @@ interface PatientFormProps {
 }
 
 export const PatientForm: React.FC<PatientFormProps> = ({ patient, onChange, onRegisterLoyaltyProfile }) => {
-  const { staffMembers, facilities } = useApp();
+  const { staffMembers, facilities, reports, incomeRecords } = useApp();
 
   const homeVisitTeam = useMemo(
     () => (staffMembers || []).filter(s => s.isActive && (s.role === 'phlebotomist' || s.role === 'chemist')),
@@ -1019,6 +1019,35 @@ export const PatientForm: React.FC<PatientFormProps> = ({ patient, onChange, onR
           branchName: patient.branchName || facilities?.[0]?.nameAr || 'الفرع الرئيسي - بهتيم',
           branchAddress: facilities?.find(f => f.nameAr === patient.branchName)?.address,
           branchPhone: facilities?.find(f => f.nameAr === patient.branchName)?.phones?.join(' / '),
+          testsDetails: (() => {
+            const linkedInv = (incomeRecords || []).find(
+              inv =>
+                (patient.labNumber && inv.labNumber === patient.labNumber) ||
+                (patient.barcode && inv.barcode === patient.barcode)
+            );
+            if (linkedInv?.tests && linkedInv.tests.length > 0) {
+              return linkedInv.tests.map(t => ({
+                nameAr: t.nameAr || t.nameEn || t.code || 'تحليل معملي',
+                nameEn: t.nameEn || t.nameAr || t.code || 'Lab Test',
+                code: t.code || 'TEST',
+                price: Number(t.price) || 0,
+                fastingInstructions: t.fastingInstructions
+              }));
+            }
+            const linkedRep = (reports || []).find(
+              rep =>
+                (patient.labNumber && (rep.reportNumber === patient.labNumber || rep.patient.labNumber === patient.labNumber)) ||
+                (patient.barcode && rep.patient.barcode === patient.barcode)
+            );
+            if (linkedRep?.profiles && linkedRep.profiles.length > 0) {
+              return linkedRep.profiles.map(pr => ({
+                nameAr: pr.titleAr || pr.titleEn,
+                nameEn: pr.titleEn || pr.titleAr,
+                code: pr.profileCode
+              }));
+            }
+            return undefined;
+          })(),
           testsList: patient.clinicalHistory || 'الفحوصات التشخيصية المسجلة',
           testsSubtotal: currentTestsCost,
           grossTotal: baseSubtotal,

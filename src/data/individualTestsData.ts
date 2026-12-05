@@ -2367,6 +2367,57 @@ const BASE_TESTS: IndividualTest[] = [
     "textReference": "Negative for Rotavirus & Adenovirus Antigens",
     "method": "Immunochromatographic Duo Rapid Test",
     "fastingInstructions": "Fresh stool sample (pediatric)"
+  },
+  {
+    "id": "t-143",
+    "code": "DFI",
+    "nameAr": "تحليل تكسير الحمض النووي للحيوانات المنوية (DFI - Manual & Automated)",
+    "nameEn": "Sperm DNA Fragmentation Index (DFI — Manual & Automated)",
+    "category": "Fertility & Andrology",
+    "price": 950,
+    "cost": 320,
+    "sampleType": "Fresh Semen Ejaculate",
+    "turnaroundTime": "24 hours",
+    "unit": "%",
+    "minNormal": 0,
+    "maxNormal": 14.9,
+    "textReference": "< 15% Optimal | 15 - 25% Moderate | > 25 - 30% Elevated | >= 30% High (LifeLabs / Cleveland Clinic / Mayo Clinic)",
+    "method": "SCD Halosperm / SCSA Flow Cytometry",
+    "fastingInstructions": "Abstain from ejaculation for 2-5 days; deliver within 30 minutes"
+  },
+  {
+    "id": "t-144",
+    "code": "DFI_MANUAL",
+    "nameAr": "تحليل تكسير الحمض النووي للحيوانات المنوية يدوي (DFI Manual SCD)",
+    "nameEn": "Sperm DNA Fragmentation Index (DFI — Manual SCD / Halosperm)",
+    "category": "Fertility & Andrology",
+    "price": 850,
+    "cost": 260,
+    "sampleType": "Fresh Semen Ejaculate",
+    "turnaroundTime": "24 hours",
+    "unit": "%",
+    "minNormal": 0,
+    "maxNormal": 14.9,
+    "textReference": "< 15% Optimal | 15 - 25% Moderate | > 25 - 30% Elevated | >= 30% High",
+    "method": "Manual Sperm Chromatin Dispersion (SCD / Halosperm Microscopy)",
+    "fastingInstructions": "Abstain from ejaculation for 2-5 days; deliver within 30 minutes"
+  },
+  {
+    "id": "t-145",
+    "code": "DFI_AUTO",
+    "nameAr": "تحليل تكسير الحمض النووي للحيوانات المنوية آلي (DFI Automated SCSA)",
+    "nameEn": "Sperm DNA Fragmentation Index (DFI — Automated SCSA Flow Cytometry)",
+    "category": "Fertility & Andrology",
+    "price": 1250,
+    "cost": 450,
+    "sampleType": "Fresh / Cryopreserved Semen",
+    "turnaroundTime": "24-48 hours",
+    "unit": "%",
+    "minNormal": 0,
+    "maxNormal": 15,
+    "textReference": "<= 15% Excellent-Good | > 15 - < 25% Good-Fair | 25 - < 30% Fair-Poor | >= 30% Poor (Mayo Clinic / Cleveland / LifeLabs)",
+    "method": "Automated SCSA® Flow Cytometry (5,000+ Events)",
+    "fastingInstructions": "Abstain from ejaculation for 2-5 days; deliver within 30 minutes"
   }
 ];
 

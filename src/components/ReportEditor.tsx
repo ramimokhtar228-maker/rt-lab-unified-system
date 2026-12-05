@@ -13,8 +13,10 @@ import { DiseaseIllustrationsModal } from './DiseaseIllustrationsModal';
 import { OGTTEditorSection } from './OGTTEditorSection';
 import { isOgttProfile } from '../utils/ogttEngine';
 import { CBCEditorSection } from './CBCEditorSection';
+import { DFIEditorSection } from './DFIEditorSection';
 import { MedicalLibraryPicker } from './MedicalLibraryPicker';
 import { isCBCProfile } from '../utils/cbcEngine';
+import { isDfiProfile } from '../utils/dfiEngine';
 import { useApp } from '../context/AppContext';
 import { 
   Plus, 
@@ -1818,6 +1820,15 @@ export const ReportEditor: React.FC<ReportEditorProps> = ({
               <CBCEditorSection
                 profile={currentProfile}
                 patient={report.patient}
+                onUpdateProfile={(upd) => handleUpdateProfile(currentProfile.id, upd)}
+                onUpdateParameters={(params) => handleUpdateProfile(currentProfile.id, { parameters: params })}
+              />
+            )}
+
+            {/* DFI Detailed Report Editor (Manual SCD / Automated SCSA · LifeLabs / Cleveland / Mayo) */}
+            {isDfiProfile(currentProfile) && (
+              <DFIEditorSection
+                profile={currentProfile}
                 onUpdateProfile={(upd) => handleUpdateProfile(currentProfile.id, upd)}
                 onUpdateParameters={(params) => handleUpdateProfile(currentProfile.id, { parameters: params })}
               />

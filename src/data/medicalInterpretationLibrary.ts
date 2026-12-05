@@ -1696,6 +1696,68 @@ export const MEDICAL_INTERPRETATION_LIBRARY: MedicalLibraryEntry[] = [
     ]
   },
   {
+    id: 'cd-12-dfi-normal',
+    source: 'common_diseases',
+    sectionNumber: '12.2b',
+    sectionEn: 'Reproductive & Fertility Hormone Patterns',
+    sectionAr: 'هرمونات الخصوبة والإنجاب والسائل المنوي',
+    conditionEn: 'Normal Sperm DNA Integrity (Optimal DFI < 15%)',
+    conditionAr: 'سلامة الحمض النووي للحيوانات المنوية (DFI طبيعي أقل من 15%)',
+    profileCodes: ['DFI', 'DFI_MANUAL', 'DFI_AUTO', 'SEMEN'],
+    keywords: ['dfi', 'dna fragmentation', 'halosperm', 'scsa', 'intact', 'sperm dna'],
+    typicalPattern: 'DFI < 15% (and HDS < 15% on SCSA) consistent with intact sperm chromatin and optimal fertility potential.',
+    suggestedComment:
+      'Sperm DNA Fragmentation Index is within the optimal reference range (< 15%) per LifeLabs, Cleveland Clinic, and Mayo Clinic fertility thresholds.',
+    interpretiveNote: 'Interpret alongside conventional WHO 6th Edition semen analysis parameters (count, motility, morphology).',
+    recommendedInvestigations: [
+      'Routine Semen Analysis (WHO 6th Edition) correlation.',
+      'Female partner fertility evaluation if subfertility persists.'
+    ]
+  },
+  {
+    id: 'cd-12-dfi-moderate',
+    source: 'common_diseases',
+    sectionNumber: '12.2c',
+    sectionEn: 'Reproductive & Fertility Hormone Patterns',
+    sectionAr: 'هرمونات الخصوبة والإنجاب والسائل المنوي',
+    conditionEn: 'Moderate / Borderline Sperm DNA Fragmentation (DFI 15% – 29%)',
+    conditionAr: 'تكسير متوسط / حدي بالحمض النووي للحيوانات المنوية (DFI 15% - 29%)',
+    profileCodes: ['DFI', 'DFI_MANUAL', 'DFI_AUTO', 'SEMEN'],
+    keywords: ['dfi', 'dna fragmentation', 'borderline', 'moderate', 'oxidative stress', 'varicocele'],
+    typicalPattern: 'DFI between 15% and 29% indicating mild-to-moderate chromatin damage, often linked to oxidative stress or varicocele.',
+    suggestedComment:
+      'Borderline-to-moderate elevation in sperm DNA fragmentation. Reversible factors such as oxidative stress, smoking, scrotal hyperthermia, infection, or varicocele should be evaluated.',
+    interpretiveNote: 'Antioxidant optimization and repeat DFI testing after 8-12 weeks may significantly improve chromatin integrity.',
+    recommendedInvestigations: [
+      'Scrotal Color Doppler Ultrasound (Varicocele Screening).',
+      'Semen Culture & Sensitivity + Leukocytospermia screen.',
+      'Male Hormonal Profile (FSH, LH, Total Testosterone, Estradiol).',
+      'Repeat DFI after 3 months of antioxidant therapy.'
+    ]
+  },
+  {
+    id: 'cd-12-dfi-high',
+    source: 'common_diseases',
+    sectionNumber: '12.2d',
+    sectionEn: 'Reproductive & Fertility Hormone Patterns',
+    sectionAr: 'هرمونات الخصوبة والإنجاب والسائل المنوي',
+    conditionEn: 'High / Abnormal Sperm DNA Fragmentation (DFI >= 30%)',
+    conditionAr: 'ارتفاع شديد بتكسير الحمض النووي للحيوانات المنوية (DFI >= 30%)',
+    profileCodes: ['DFI', 'DFI_MANUAL', 'DFI_AUTO', 'SEMEN'],
+    keywords: ['dfi', 'dna fragmentation', 'high', 'abnormal', 'icsi', 'miscarriage', 'recurrent pregnancy loss'],
+    typicalPattern: 'DFI >= 30% indicating severe sperm DNA fragmentation associated with reduced natural/IUI pregnancy rates and higher miscarriage risk.',
+    suggestedComment:
+      'Markedly elevated Sperm DNA Fragmentation Index (>= 30%) per Mayo Clinic / Cleveland Clinic / LifeLabs thresholds. Strongly associated with impaired embryo blastulation and recurrent pregnancy loss.',
+    interpretiveNote: 'Recommend specialist andrology workup and consideration of physiological/microfluidic sperm selection (MACS / PICSI / ZyMot) or testicular sperm (TESE) in ART/ICSI cycles.',
+    recommendedInvestigations: [
+      'Urgent Andrology / Male Infertility Specialist Consultation.',
+      'Scrotal Doppler Ultrasound for clinical/subclinical varicocele.',
+      'Semen Culture & Chlamydia/Mycoplasma PCR.',
+      'Full Male Fertility Hormones (FSH, LH, Testosterone, E2, PRL).',
+      'Consider Microfluidic / MACS / PICSI Sperm Selection for ICSI.'
+    ]
+  },
+  {
     id: 'cd-12-rep-pregnancy',
     source: 'common_diseases',
     sectionNumber: '12.3',
